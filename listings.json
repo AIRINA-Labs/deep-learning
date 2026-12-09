@@ -1,0 +1,13 @@
+[
+  {
+    "listing": "/index.html",
+    "items": [
+      "/lectures/01-ml-to-dl.html",
+      "/lectures/02-mlp-backprop.html",
+      "/lectures/03-cnn.html",
+      "/lectures/04-transformers.html",
+      "/lectures/05-training-practice.html",
+      "/labs/01-first-net.html"
+    ]
+  }
+]
