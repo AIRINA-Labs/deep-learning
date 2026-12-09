@@ -1,0 +1,81 @@
+---
+title: "3 · Convolutional networks"
+subtitle: "The right inductive bias for grid-structured data"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — full content and figures to follow.
+:::
+
+## The convolution operation
+
+A 2D convolution slides a small **filter** (kernel) across an input image and computes a dot product at each position. If the filter has size $k \times k$ and the image is $H \times W$, the output has size $(H - k + 1) \times (W - k + 1)$ (no padding).
+
+The hyperparameters:
+
+- **Kernel size** $k$ — receptive field at this layer. 3×3 is the modern default (Simonyan–Zisserman, VGG).
+- **Stride** $s$ — step size when sliding. Stride 2 halves the spatial resolution.
+- **Padding** — how to handle borders. `"same"` keeps spatial size; `"valid"` shrinks.
+- **Number of output channels** — how many filters to learn in parallel.
+
+In PyTorch:
+
+```python
+nn.Conv2d(in_channels=3, out_channels=64, kernel_size=3, padding=1)
+```
+
+## Why convolutions, not MLPs, for images
+
+Three inductive biases that matter for vision:
+
+1. **Locality**: nearby pixels are related. Convolutions only look at local neighbourhoods.
+2. **Translation equivariance**: an object looks the same whether in the top-left or bottom-right. Convolutions respond the same way to a shifted input.
+3. **Parameter sharing**: the same filter applies everywhere. A 3×3 Conv2d with 64 input channels and 64 output channels has 64 × 64 × 3 × 3 = 36,864 parameters — not millions.
+
+MLPs have none of these biases. For a 224×224 RGB image, a fully-connected input layer has 150,528 parameters per hidden unit. Convolutional architectures use thousands of times less.
+
+## The CNN recipe (classic)
+
+```python
+import torch.nn as nn
+
+class SimpleCNN(nn.Module):
+    def __init__(self, num_classes=10):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 32, 3, padding=1), nn.ReLU(),
+            nn.Conv2d(32, 32, 3, padding=1), nn.ReLU(),
+            nn.MaxPool2d(2),                            # halve spatial resolution
+            nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(),
+            nn.Conv2d(64, 64, 3, padding=1), nn.ReLU(),
+            nn.MaxPool2d(2),
+        )
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(64 * 8 * 8, 128), nn.ReLU(),
+            nn.Dropout(0.5),
+            nn.Linear(128, num_classes),
+        )
+
+    def forward(self, x):
+        return self.classifier(self.features(x))
+```
+
+The pattern: alternating convolutions (feature extraction) with pooling (spatial downsampling), then an MLP head for the task.
+
+## What modern CNNs added
+
+- **ResNet (2015)**: skip connections — $y = F(x) + x$. Lets you train 100+ layers without vanishing gradients. Still the right choice for most "just need a CNN" tasks.
+- **DenseNet, EfficientNet, ConvNeXt**: refinements. Diminishing returns.
+- **Vision Transformers (ViT, 2020)**: dropped convolutions entirely, replaced with patches + attention. Competitive on large-scale pretraining, less sample-efficient than CNNs on small datasets.
+
+## When to prefer CNN vs transformer for vision
+
+- **Small dataset, from scratch**: CNN.
+- **Large dataset or pretrained model available**: ViT or ConvNeXt — use whatever's pretrained on ImageNet-scale.
+- **High-resolution medical/satellite imagery**: CNN (handles arbitrary sizes natively).
+
+## Next
+
+→ [Lecture 4 · Transformers](04-transformers.qmd)

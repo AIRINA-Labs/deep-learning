@@ -1,0 +1,62 @@
+---
+title: "Deep Learning"
+subtitle: "A course by AIRINA Labs — architectures, training, and the parts you have to get right"
+author: "AIRINA Labs"
+date: last-modified
+listing:
+  - id: lectures-list
+    contents:
+      - lectures/*.qmd
+    type: table
+    fields: [title, subtitle]
+    sort: "filename"
+    sort-ui: false
+    filter-ui: false
+  - id: labs-list
+    contents:
+      - labs/*.qmd
+    type: table
+    fields: [title, subtitle]
+    sort: "filename"
+    sort-ui: false
+    filter-ui: false
+format:
+  html:
+    toc: false
+    page-layout: full
+---
+
+## What this course is
+
+Deep learning is where **capacity and data meet gradient-based optimisation**. The last decade has shown that given enough of each, a simple recipe — stack differentiable layers, compute gradients, step toward lower loss — scales from MNIST to GPT-4. This course covers that recipe honestly: when it works, when it doesn't, and what you need to know to make it work in your domain.
+
+Three architectures get full treatment: **fully-connected networks** (the universal approximator that shows up inside everything else), **convolutional networks** (the right inductive bias for images), **transformers** (the right inductive bias for sequences, and most other things). The final lecture is the one most tutorials skip: the training-in-practice patterns — optimisers, regularisation, scheduling, mixed precision — that separate working models from dead ones.
+
+## How to use this site
+
+- **Lectures** cover architectures, math, and what each component buys you.
+- **Labs** are PyTorch notebooks. Code shown statically in the scaffold (`execute.eval: false`); enable execution locally when you have a GPU or want to run on CPU.
+- **Resources** collects canonical references, PyTorch docs, and the model zoo of each major architecture family.
+
+## Lectures
+
+::: {#lectures-list}
+:::
+
+## Labs
+
+::: {#labs-list}
+:::
+
+## Where this fits
+
+One course from the [AIRINA Labs catalogue](https://airina-labs.github.io/courses/). Prerequisites:
+
+- [**Machine Learning**](https://airina-labs.github.io/machine-learning/) — the classical ML course that sets up loss functions, overfitting, evaluation discipline
+- [**Linear Algebra with Julia**](https://airina-labs.github.io/linear-algebra-julia/) — matrix multiplications, gradients, backprop all boil down to linear algebra
+- [**Numerical Analysis with Python**](https://airina-labs.github.io/numerical-analysis-python/) — optimisation and conditioning matter here
+
+Natural follow-ups:
+
+- [**MLOps**](https://airina-labs.github.io/mlops/) — training a model is step 4 of 7; MLOps covers the rest
+- [**TDA**](https://airina-labs.github.io/tda/) — topological features on deep-learning activations are an active research direction

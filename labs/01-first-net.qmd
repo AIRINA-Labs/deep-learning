@@ -1,0 +1,169 @@
+---
+title: "Lab 1 · First network on MNIST"
+subtitle: "An MLP, a CNN, and the full training loop — 150 lines of PyTorch"
+---
+
+## Goal
+
+Build two networks on MNIST — a baseline MLP and a small CNN — train both, compare their test accuracy, and understand where every line of the training loop does its job.
+
+Runs on CPU in ~5 minutes. GPU is optional and ~5× faster.
+
+## 1. Setup
+
+```python
+import torch
+import torch.nn as nn
+import torch.optim as optim
+from torch.utils.data import DataLoader
+from torchvision import datasets, transforms
+import matplotlib.pyplot as plt
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print(f"Using device: {device}")
+```
+
+## 2. Data
+
+```python
+transform = transforms.Compose([
+    transforms.ToTensor(),
+    transforms.Normalize((0.1307,), (0.3081,)),   # MNIST mean/std
+])
+
+train_data = datasets.MNIST("./data", train=True, download=True, transform=transform)
+test_data  = datasets.MNIST("./data", train=False, download=True, transform=transform)
+
+train_loader = DataLoader(train_data, batch_size=128, shuffle=True, num_workers=2)
+test_loader  = DataLoader(test_data,  batch_size=256, shuffle=False, num_workers=2)
+```
+
+## 3. Baseline MLP
+
+```python
+class MLP(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(28*28, 128), nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.Linear(128, 64),    nn.ReLU(),
+            nn.Dropout(0.2),
+            nn.Linear(64, 10),
+        )
+
+    def forward(self, x):
+        return self.net(x)
+```
+
+~110k parameters. Treats each image as a flat 784-vector — throws away all spatial structure.
+
+## 4. Small CNN
+
+```python
+class CNN(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(1, 32, 3, padding=1), nn.ReLU(),
+            nn.MaxPool2d(2),                            # 14 × 14
+            nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(),
+            nn.MaxPool2d(2),                            # 7 × 7
+        )
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(64 * 7 * 7, 128), nn.ReLU(),
+            nn.Dropout(0.3),
+            nn.Linear(128, 10),
+        )
+
+    def forward(self, x):
+        return self.classifier(self.features(x))
+```
+
+~430k parameters. Preserves spatial structure through two conv blocks.
+
+## 5. Training loop (generalised)
+
+```python
+def train(model, epochs=5, lr=1e-3):
+    model = model.to(device)
+    optimizer = optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    loss_fn = nn.CrossEntropyLoss()
+
+    history = {"train_loss": [], "test_acc": []}
+
+    for epoch in range(1, epochs + 1):
+        model.train()
+        running_loss = 0.0
+        for x, y in train_loader:
+            x, y = x.to(device), y.to(device)
+            optimizer.zero_grad()
+            logits = model(x)
+            loss = loss_fn(logits, y)
+            loss.backward()
+            optimizer.step()
+            running_loss += loss.item() * x.size(0)
+        train_loss = running_loss / len(train_data)
+
+        # Evaluate
+        model.eval()
+        correct = 0
+        with torch.no_grad():
+            for x, y in test_loader:
+                x, y = x.to(device), y.to(device)
+                preds = model(x).argmax(dim=1)
+                correct += (preds == y).sum().item()
+        test_acc = correct / len(test_data)
+
+        history["train_loss"].append(train_loss)
+        history["test_acc"].append(test_acc)
+        print(f"Epoch {epoch}: train_loss={train_loss:.4f}  test_acc={test_acc:.4f}")
+
+    return history
+```
+
+## 6. Run both
+
+```python
+print("--- MLP ---")
+history_mlp = train(MLP(), epochs=5)
+
+print("\n--- CNN ---")
+history_cnn = train(CNN(), epochs=5)
+```
+
+Rough expectations (5 epochs, no augmentation):
+
+- MLP: ~97.5% test accuracy
+- CNN: ~98.8% test accuracy
+
+Not a huge gap on MNIST — the digits are small, clean, centred. On CIFAR-10 the CNN gap over MLP is dramatic (~70% vs ~45%). The inductive bias of convolution matters more as images get richer.
+
+## 7. Visualise
+
+```python
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+
+ax1.plot(history_mlp["train_loss"], label="MLP")
+ax1.plot(history_cnn["train_loss"], label="CNN")
+ax1.set_xlabel("Epoch"); ax1.set_ylabel("Train loss"); ax1.legend(); ax1.set_title("Loss")
+
+ax2.plot(history_mlp["test_acc"], label="MLP")
+ax2.plot(history_cnn["test_acc"], label="CNN")
+ax2.set_xlabel("Epoch"); ax2.set_ylabel("Test accuracy"); ax2.legend(); ax2.set_title("Test accuracy")
+
+plt.tight_layout()
+```
+
+## Try this
+
+- Remove `Dropout` from both models. Re-train. Does train-loss go down faster? Does test accuracy improve?
+- Swap `AdamW` for vanilla `SGD(model.parameters(), lr=0.01, momentum=0.9)`. What changes?
+- Run on CIFAR-10 instead of MNIST. The MLP collapses. Why? (Hint: inductive bias.)
+- Add `nn.BatchNorm2d(32)` after the first `Conv2d`. Does it help or hurt on a small dataset like MNIST?
+
+## Next lab (coming soon)
+
+Transfer learning on CIFAR-10 with a pretrained ResNet18 backbone — the pattern 90% of real-world vision projects actually use.

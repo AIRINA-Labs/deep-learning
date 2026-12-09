@@ -1,0 +1,105 @@
+---
+title: "5 · Training in practice"
+subtitle: "Optimizers, scheduling, regularisation, mixed precision — what tutorials skip"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — expanding each section.
+:::
+
+## Optimizers
+
+| Optimizer | When to use |
+|---|---|
+| **SGD + momentum** | Vision CNNs trained from scratch; still SOTA on many benchmarks with the right schedule |
+| **Adam / AdamW** | Everything else. Default. AdamW (Adam with decoupled weight decay) is strictly better than Adam |
+| **RMSprop** | RNNs historically; rarely needed now |
+| **LAMB / Lion / Shampoo** | Billion-parameter models with specific needs |
+
+Default: AdamW with `lr=3e-4` and `weight_decay=0.01`. Tune from there.
+
+## Learning-rate schedules
+
+Training with a constant learning rate is almost never optimal.
+
+- **Linear warmup → cosine decay**: the modern default for transformers.
+- **Step decay**: still common in vision (ResNet-style training).
+- **1-cycle**: one triangular ramp up then down. Often finds good solutions fast.
+- **ReduceLROnPlateau**: adaptive, cuts LR when val loss stops improving.
+
+```python
+from torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR
+
+warmup = LinearLR(optimizer, start_factor=0.01, total_iters=1000)
+decay = CosineAnnealingLR(optimizer, T_max=num_training_steps - 1000)
+scheduler = SequentialLR(optimizer, [warmup, decay], milestones=[1000])
+```
+
+## Regularisation
+
+In rough order of impact:
+
+1. **Weight decay** (`AdamW(..., weight_decay=0.01)`). Almost free.
+2. **Dropout** (`nn.Dropout(p=0.1 to 0.5)`). Standard between layers.
+3. **Data augmentation**: for vision — random crops, flips, colour jitter. For text — back-translation, noisy embeddings.
+4. **Early stopping**: monitor val loss, stop when it rises for `patience` epochs.
+5. **Stochastic depth** / **DropPath**: random layer skipping. Used in deep transformers.
+6. **Label smoothing**: softens target distributions. Good for classification with many classes.
+
+## Mixed-precision training
+
+Training in fp16 (or bf16) is 2× faster and uses half the memory. Modern PyTorch makes this trivial:
+
+```python
+from torch.cuda.amp import autocast, GradScaler
+
+scaler = GradScaler()
+for x, y in train_loader:
+    optimizer.zero_grad()
+    with autocast():
+        pred = model(x)
+        loss = loss_fn(pred, y)
+    scaler.scale(loss).backward()
+    scaler.step(optimizer)
+    scaler.update()
+```
+
+bf16 (Ampere+ GPUs) avoids the need for a loss scaler and is more stable than fp16.
+
+## Gradient clipping
+
+For RNNs and transformers, gradients can explode. Clip them:
+
+```python
+torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+```
+
+Default `max_norm=1.0` is fine for most transformer training.
+
+## Monitoring that matters
+
+Log, at least:
+
+- **Training loss** (per step or per epoch — per step is more useful for debugging).
+- **Validation loss** (per epoch).
+- **Gradient norm** per step — spikes mean your LR is too high or your inputs have outliers.
+- **Parameter norm** per layer — exploding parameters mean weight decay is too low.
+- **Learning rate** — sanity check that your schedule is doing what you think.
+
+If you only log one number, log validation loss. If you log two, add gradient norm.
+
+## The pipeline that works
+
+1. Start with AdamW, lr=3e-4, weight_decay=0.01, batch size as large as fits.
+2. Add warmup for the first ~5% of steps.
+3. Add cosine decay.
+4. Enable mixed precision.
+5. Add gradient clipping at 1.0.
+6. Log train/val loss + gradient norm.
+
+This recipe doesn't overfit to any one paper or architecture. It's the modern default.
+
+## Return
+
+To [course home](../index.qmd) · or try [Lab 1 · First network on MNIST](../labs/01-first-net.qmd)

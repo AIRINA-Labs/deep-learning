@@ -1,0 +1,105 @@
+---
+title: "2 · MLPs and backpropagation"
+subtitle: "The universal approximator and how to train it"
+---
+
+## The multilayer perceptron
+
+A **multilayer perceptron** (MLP) is a stack of fully-connected layers interleaved with nonlinear activations:
+
+$$
+h_0 = x, \qquad h_\ell = \sigma(W_\ell h_{\ell - 1} + b_\ell), \qquad \hat{y} = W_L h_{L-1} + b_L.
+$$
+
+- $W_\ell \in \mathbb{R}^{d_\ell \times d_{\ell-1}}$, $b_\ell \in \mathbb{R}^{d_\ell}$ are the **parameters**.
+- $\sigma$ is the **activation** — ReLU ($\max(0, z)$) by default, GELU in modern transformers.
+- $L$ is the **depth**; $(d_1, \ldots, d_{L-1})$ is the **width**.
+
+In PyTorch:
+
+```python
+import torch.nn as nn
+
+class MLP(nn.Module):
+    def __init__(self, in_dim, hidden, out_dim):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(in_dim,  hidden), nn.ReLU(),
+            nn.Linear(hidden, hidden), nn.ReLU(),
+            nn.Linear(hidden,  out_dim),
+        )
+
+    def forward(self, x):
+        return self.net(x)
+```
+
+## Backpropagation in one page
+
+Given a loss $\mathcal{L}(\hat{y}, y)$, we want $\partial \mathcal{L} / \partial W_\ell$ for every $\ell$. Compute by the chain rule, backwards from the output.
+
+Let $z_\ell = W_\ell h_{\ell-1} + b_\ell$ (pre-activation) and $h_\ell = \sigma(z_\ell)$. Define the **gradient flowing into layer** $\ell$ as $\delta_\ell = \partial \mathcal{L} / \partial z_\ell$. Then:
+
+$$
+\delta_L = \nabla_{\hat{y}} \mathcal{L}, \qquad
+\delta_\ell = (W_{\ell+1}^T \delta_{\ell+1}) \odot \sigma'(z_\ell).
+$$
+
+And the parameter gradients are:
+
+$$
+\frac{\partial \mathcal{L}}{\partial W_\ell} = \delta_\ell h_{\ell-1}^T, \qquad
+\frac{\partial \mathcal{L}}{\partial b_\ell} = \delta_\ell.
+$$
+
+PyTorch (and every modern DL framework) implements this automatically via **reverse-mode automatic differentiation**. You just write the forward pass; `loss.backward()` computes every gradient.
+
+## Three things to actually get right
+
+### 1. Initialisation
+
+Zero-initialising weights breaks symmetry badly (all neurons learn the same thing). Random initialisation is required, but *which* distribution matters:
+
+- **Xavier (Glorot)**: $W \sim \mathcal{N}(0, 2/(d_{in} + d_{out}))$ — good for tanh/sigmoid.
+- **Kaiming (He)**: $W \sim \mathcal{N}(0, 2/d_{in})$ — correct for ReLU. Default in PyTorch.
+
+Wrong initialisation → gradients vanish or explode → training dies silently.
+
+### 2. The right loss function
+
+Use the loss that matches your output distribution's maximum-likelihood assumption:
+
+| Task | Output layer | Loss |
+|---|---|---|
+| Regression (real-valued) | linear | `MSELoss` (Gaussian noise) |
+| Binary classification | 1 unit | `BCEWithLogitsLoss` (not `BCELoss` — numerical stability) |
+| Multi-class classification | `K` units | `CrossEntropyLoss` (combines softmax + NLL) |
+| Multi-label | `K` units | `BCEWithLogitsLoss` on each output independently |
+
+**Do not apply softmax to your logits before `CrossEntropyLoss`** — it does both. Double-softmax is a classic bug that trains a working but weaker model.
+
+### 3. Batch normalisation (or something that replaces it)
+
+Deep MLPs train much faster with per-layer normalisation. Options:
+
+- **BatchNorm**: normalise activations across the batch dimension. Standard for CNNs, awkward for small batches.
+- **LayerNorm**: normalise across the feature dimension within each example. Standard in transformers.
+- **GroupNorm**: between the two; good when batch size is small.
+
+## The training loop, generalised
+
+```python
+for epoch in range(num_epochs):
+    for x, y in train_loader:
+        x, y = x.to(device), y.to(device)
+        optimizer.zero_grad()
+        pred = model(x)
+        loss = loss_fn(pred, y)
+        loss.backward()
+        optimizer.step()
+```
+
+That's the whole system. Everything else — mixed precision, gradient clipping, learning-rate schedules, early stopping — is modifications of this loop. See [Lecture 5](05-training-practice.qmd).
+
+## Next
+
+→ [Lecture 3 · Convolutional networks](03-cnn.qmd) · or try [Lab 1 · First network on MNIST](../labs/01-first-net.qmd)

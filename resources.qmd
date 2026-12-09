@@ -1,0 +1,74 @@
+---
+title: "Resources"
+---
+
+## Canonical references
+
+- **Goodfellow, Bengio, Courville, *Deep Learning***. Free PDF: <https://www.deeplearningbook.org/>. The textbook; 2016 but still the most comprehensive treatment of the math.
+- **Prince, *Understanding Deep Learning* (MIT Press, 2023)**. Free PDF: <https://udlbook.github.io/udlbook/>. The modern successor — well-organised, up to 2023's architectures.
+- **Zhang, Lipton, Li, Smola, *Dive into Deep Learning***. Free + interactive: <https://d2l.ai/>. Code + text side-by-side.
+- **Huyen, *AI Engineering* (O'Reilly, 2024)**. Practical LLM + deployment focus.
+
+## Papers worth reading
+
+**The foundational set** (pre-transformer):
+- Rumelhart, Hinton, Williams (1986) — backprop
+- Krizhevsky, Sutskever, Hinton (2012) — AlexNet, the paper that started the revolution
+- Simonyan, Zisserman (2014) — VGG, why depth matters
+- He et al. (2015) — ResNet, skip connections
+
+**The transformer era**:
+- Vaswani et al. (2017) — Attention is All You Need
+- Devlin et al. (2018) — BERT
+- Brown et al. (2020) — GPT-3 and few-shot learning
+- Dosovitskiy et al. (2020) — ViT (vision transformer)
+
+**Scaling and training**:
+- Kaplan et al. (2020) — scaling laws
+- Hoffmann et al. (2022) — Chinchilla scaling
+- You et al. (2019) — LAMB
+- Loshchilov, Hutter (2017) — AdamW
+
+## PyTorch ecosystem
+
+| Package | Role |
+|---|---|
+| `torch` | Core — autograd, tensors, nn |
+| `torchvision` | Image datasets, pretrained CNN/ViT, transforms |
+| `transformers` (Hugging Face) | Pretrained language models, pipelines |
+| `pytorch-lightning` | Training loop + distributed + mixed precision |
+| `accelerate` | Lightweight alternative to Lightning |
+| `wandb` / `mlflow` | Experiment tracking (see [MLOps course](https://airina-labs.github.io/mlops/)) |
+| `timm` | Pretrained vision models, better than torchvision |
+| `einops` | Readable tensor reshaping |
+
+## Compute
+
+- **Local CPU**: fine for MNIST, slow for anything else.
+- **Local GPU**: a used RTX 3060 or 3090 goes a long way for teaching and small research.
+- **Colab**: free T4 GPUs, limited runtime.
+- **Kaggle**: free P100/T4, 30 hours/week.
+- **Paid**: Lambda Labs, RunPod, Vast.ai, or the big three clouds.
+
+## Related AIRINA courses
+
+- [Machine Learning](https://airina-labs.github.io/machine-learning/) — the prerequisite
+- [MLOps](https://airina-labs.github.io/mlops/) — how to ship DL models
+- [Linear Algebra with Julia](https://airina-labs.github.io/linear-algebra-julia/) — the math under backprop
+- [Numerical Analysis with Python](https://airina-labs.github.io/numerical-analysis-python/) — optimiser math
+- [TDA](https://airina-labs.github.io/tda/) — topological features on activations, an active research direction
+
+## Datasets for practice
+
+- **MNIST / FashionMNIST** — toy, for pedagogy
+- **CIFAR-10 / CIFAR-100** — real for small models
+- **ImageNet** — large-scale pretraining ground truth
+- **GLUE / SuperGLUE** — NLP benchmarks
+- **The Pile / C4** — large-scale text corpora for pretraining
+
+## Suggested exercise sequence
+
+1. Reproduce Lab 1 on FashionMNIST. Does the CNN gap over MLP widen? (Yes — richer textures benefit more from convolutional inductive bias.)
+2. Modify the CNN to add BatchNorm after each Conv2d. Compare convergence speed.
+3. Fine-tune a pretrained ResNet18 on CIFAR-10. Compare to training from scratch.
+4. Train a small transformer encoder on IMDB sentiment classification. Benchmark against a bag-of-words logistic regression (from the [ML course](https://airina-labs.github.io/machine-learning/)).

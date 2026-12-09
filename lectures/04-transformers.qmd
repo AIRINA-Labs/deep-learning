@@ -1,0 +1,75 @@
+---
+title: "4 · Transformers"
+subtitle: "Attention, and why it ate the field"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — figures and full attention derivation to follow.
+:::
+
+## Attention in one line
+
+Given a sequence of vectors $x_1, \ldots, x_n$ (each $\in \mathbb{R}^d$), **self-attention** computes new vectors $y_1, \ldots, y_n$ where each $y_i$ is a weighted sum of all $x_j$, with weights learned to depend on the pair $(x_i, x_j)$.
+
+Formally, project $X \in \mathbb{R}^{n \times d}$ into queries, keys, values:
+$$
+Q = X W_Q, \quad K = X W_K, \quad V = X W_V,
+$$
+then compute
+$$
+\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right) V.
+$$
+
+Three things to notice:
+
+1. **No sequential dependency.** Every position attends to every other position in parallel. No recurrence; GPUs love this.
+2. **Permutation-invariant (almost).** Without **positional encodings**, attention doesn't know which token came first. That's why transformers need them.
+3. **Quadratic in sequence length.** Computing $QK^T$ is $O(n^2 d)$. This is why long-context transformers are an active research area.
+
+## The transformer block
+
+```python
+class TransformerBlock(nn.Module):
+    def __init__(self, d, n_heads, ff_dim, dropout=0.1):
+        super().__init__()
+        self.attn = nn.MultiheadAttention(d, n_heads, dropout=dropout, batch_first=True)
+        self.ff = nn.Sequential(
+            nn.Linear(d, ff_dim), nn.GELU(), nn.Linear(ff_dim, d),
+        )
+        self.norm1 = nn.LayerNorm(d)
+        self.norm2 = nn.LayerNorm(d)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x, mask=None):
+        a, _ = self.attn(self.norm1(x), self.norm1(x), self.norm1(x), attn_mask=mask)
+        x = x + self.dropout(a)
+        x = x + self.dropout(self.ff(self.norm2(x)))
+        return x
+```
+
+Three features matter:
+
+- **Multi-head attention** — run attention in parallel with $h$ different projections. Different heads learn different relationships.
+- **Pre-norm vs post-norm** — the LayerNorm goes *before* the sub-layer in modern implementations. Trains deeper networks more stably.
+- **Residual connections** — `x = x + sublayer(x)`. Same idea as ResNet.
+
+## Why transformers ate the field
+
+- **Scales with compute**. Doubling parameters and data has given predictable improvements for ~5 years (scaling laws).
+- **Transfers across tasks**. One pretrained backbone, many downstream tasks.
+- **Unified interface**. Vision, language, audio, protein sequences, time series — all tokenise cleanly.
+
+The current state of play (as of 2026): transformers dominate language, are competitive in vision (ViT, DiT), and are strong in time-series forecasting (Chronos, PatchTST). CNNs still win when you need parameter efficiency on small datasets.
+
+## Three useful variants
+
+| Variant | Where used |
+|---|---|
+| **Encoder-only** (BERT) | Classification, retrieval, embeddings |
+| **Decoder-only** (GPT) | Generation |
+| **Encoder-decoder** (T5, BART) | Translation, summarisation |
+
+## Next
+
+→ [Lecture 5 · Training in practice](05-training-practice.qmd)

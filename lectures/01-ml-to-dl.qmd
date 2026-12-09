@@ -1,0 +1,76 @@
+---
+title: "1 · From ML to DL"
+subtitle: "What changes when the model is deep"
+---
+
+## The jump in one paragraph
+
+Classical ML asks you to design features by hand (a great deal of domain expertise), then fit a simple model on top. Deep learning asks you to design an **architecture** (the shape of the computation), then let the model learn its own features through gradient descent. The bet is that for perception-like tasks (vision, language, audio), designing architectures is easier than designing features. The last decade suggests the bet was right for those domains; the bet is less clear for structured tabular data, where gradient-boosted trees still routinely win.
+
+## Three things DL assumes that classical ML did not
+
+### 1. Differentiability end-to-end
+
+Every operation in a neural network is differentiable with respect to its parameters. This lets you compute gradients of the loss with respect to any parameter via the chain rule (**backpropagation**), and use first-order methods (SGD, Adam) to optimise. If a component is not differentiable, you need a workaround (straight-through estimators, REINFORCE gradients, Gumbel-softmax).
+
+### 2. Compositionality via layers
+
+Stacking $L$ linear transformations $W_L (W_{L-1} \cdots W_1 x)$ gives you back one linear transformation. Not useful. The trick: insert a **nonlinearity** $\sigma$ between each linear layer:
+$$
+f(x) = W_L \sigma(W_{L-1} \sigma(\cdots \sigma(W_1 x) \cdots)).
+$$
+The composition is now a nonlinear function whose expressivity grows with depth. Universal-approximation theorems say a wide-enough one-hidden-layer MLP can approximate any continuous function on a compact set — but *wide-enough* can be exponential. Depth lets you trade width for depth.
+
+### 3. Over-parametrisation is fine (and often required)
+
+Classical statistics says: more parameters than data = overfit. Deep learning says: 10× more parameters than data is normal, and the model still generalises. The phenomenon has a name — **benign overfitting** — and an unfinished theory. What it means practically: don't reach for smaller models by default, reach for better regularisation (dropout, weight decay, data augmentation, early stopping).
+
+## When to reach for DL, when not to
+
+| Domain | Reach for |
+|---|---|
+| **Tabular**, < 1M rows | Gradient-boosted trees (XGBoost / LightGBM) |
+| **Tabular**, > 1M rows, feature engineering is hard | MLP or TabNet, benchmark against GBT |
+| **Images** | CNN or Vision Transformer |
+| **Text / tokens** | Transformer (GPT-family, BERT-family) |
+| **Audio** | 1D CNN or transformer |
+| **Sequences, multimodal** | Transformer |
+| **Small data (< 10k)** | Rarely DL; classical ML or a pretrained model fine-tuned |
+| **Low-latency embedded** | Small models (MobileNet-class), TensorFlow Lite / ONNX |
+
+A rule of thumb: if you have fewer than 10,000 labelled examples and no pretrained model for your domain, the classical ML pipeline will usually beat a from-scratch deep network.
+
+## A worked example: linear regression as the smallest neural network
+
+```python
+import torch
+import torch.nn as nn
+import torch.optim as optim
+
+# A single-layer "network" — equivalent to linear regression
+model = nn.Linear(in_features=3, out_features=1)
+loss_fn = nn.MSELoss()
+optimizer = optim.SGD(model.parameters(), lr=1e-2)
+
+# One training step
+x = torch.randn(32, 3)        # batch of 32, 3 features
+y = torch.randn(32, 1)        # targets
+pred = model(x)
+loss = loss_fn(pred, y)
+loss.backward()               # computes gradients
+optimizer.step()              # updates parameters
+```
+
+This six-line snippet is the complete deep-learning training loop. Every DL system you'll build is this loop with:
+
+- a more complex `model`,
+- a different `loss_fn`,
+- a smarter `optimizer`,
+- more data,
+- a lot more compute.
+
+The core idea is unchanged.
+
+## Next
+
+→ [Lecture 2 · MLPs and backpropagation](02-mlp-backprop.qmd)

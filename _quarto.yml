@@ -1,0 +1,95 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Deep Learning — AIRINA Labs"
+  description: "A course by AIRINA Labs on deep learning: fully-connected networks, convolutions, transformers, and the training-in-practice patterns that make them work. PyTorch labs."
+  site-url: https://airina-labs.github.io/deep-learning/
+  repo-url: https://github.com/AIRINA-Labs/deep-learning
+  repo-actions: [edit, issue]
+  reader-mode: true
+  back-to-top-navigation: true
+  page-navigation: true
+  bread-crumbs: true
+
+  navbar:
+    background: primary
+    foreground: light
+    search: true
+    left:
+      - text: "Overview"
+        href: index.qmd
+      - text: "Lectures"
+        menu:
+          - lectures/01-ml-to-dl.qmd
+          - lectures/02-mlp-backprop.qmd
+          - lectures/03-cnn.qmd
+          - lectures/04-transformers.qmd
+          - lectures/05-training-practice.qmd
+      - text: "Labs"
+        menu:
+          - labs/01-first-net.qmd
+      - text: "Resources"
+        href: resources.qmd
+      - text: "About"
+        href: about.qmd
+    right:
+      - text: "Catalogue"
+        href: https://airina-labs.github.io/courses/
+      - text: "AIRINA Labs"
+        href: https://airina-labs.github.io/AIRINA-Labs/
+      - icon: github
+        href: https://github.com/AIRINA-Labs/deep-learning
+        aria-label: GitHub
+
+  sidebar:
+    style: docked
+    collapse-level: 2
+    contents:
+      - text: "Overview"
+        href: index.qmd
+      - section: "Lectures"
+        contents:
+          - lectures/01-ml-to-dl.qmd
+          - lectures/02-mlp-backprop.qmd
+          - lectures/03-cnn.qmd
+          - lectures/04-transformers.qmd
+          - lectures/05-training-practice.qmd
+      - section: "Labs"
+        contents:
+          - labs/01-first-net.qmd
+      - text: "Resources"
+        href: resources.qmd
+      - text: "About"
+        href: about.qmd
+
+  page-footer:
+    background: light
+    left: "Deep Learning — a course by AIRINA Labs. Open-access, CC BY 4.0."
+    right:
+      - text: "Catalogue"
+        href: https://airina-labs.github.io/courses/
+      - icon: github
+        href: https://github.com/AIRINA-Labs/deep-learning
+
+format:
+  html:
+    theme:
+      light: cosmo
+      dark: darkly
+    css: assets/styles.css
+    toc: true
+    toc-depth: 3
+    toc-title: "On this page"
+    code-copy: true
+    code-overflow: wrap
+    code-tools: true
+    smooth-scroll: true
+    anchor-sections: true
+    html-math-method: katex
+
+execute:
+  eval: false      # scaffold: PyTorch snippets shown statically. GPU-in-CI is a rabbit hole; flip per-cell locally.
+  echo: true
+  warning: false

@@ -1,0 +1,60 @@
+---
+title: "About this course"
+---
+
+## Scope and audience
+
+A graduate / professional course on **deep learning**, delivered open-access by [AIRINA Labs](https://airina-labs.github.io/AIRINA-Labs/). The applied-track companion to the [Machine Learning course](https://airina-labs.github.io/machine-learning/) — this is where you go next.
+
+## Prerequisites
+
+| Topic | Level needed |
+|---|---|
+| Classical ML | See our [ML course](https://airina-labs.github.io/machine-learning/) |
+| Linear algebra | Matrix multiply, chain rule in matrix form |
+| Multivariable calculus | Gradients, Jacobians |
+| Probability | Basic — some Bayesian work in later labs |
+| Python | PyTorch-ready — comfortable with numpy, OOP, context managers |
+
+## Software
+
+```bash
+# CPU-only setup is enough for the first two labs
+pip install torch torchvision matplotlib tqdm
+# GPU setup (if you have an NVIDIA GPU):
+# See https://pytorch.org/get-started/locally/ for the current CUDA-matched install command
+```
+
+A pinned `requirements.txt` ships when labs stabilise.
+
+## Why PyTorch
+
+We use PyTorch (not Keras or JAX) because:
+
+1. It is currently the standard in **research**, meaning the papers you want to reproduce ship PyTorch code.
+2. The imperative "define-by-run" style maps cleanly to the math — the code looks like the gradient graph.
+3. Native integration with the Hugging Face / transformers / lightning / accelerate ecosystem is strongest here.
+
+JAX is a defensible alternative for research code; Keras is defensible for teaching. We pick PyTorch.
+
+## Licence
+
+- Content: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Code: MIT
+
+## Citation
+
+```bibtex
+@misc{airina2026dl,
+  title        = {Deep Learning},
+  author       = {{AIRINA Labs}},
+  year         = {2026},
+  howpublished = {\url{https://airina-labs.github.io/deep-learning/}}
+}
+```
+
+## Related
+
+- Six sister sites: [Machine Learning](https://airina-labs.github.io/machine-learning/) · [MLOps](https://airina-labs.github.io/mlops/) · [TDA](https://airina-labs.github.io/tda/) · [Linear Algebra with Julia](https://airina-labs.github.io/linear-algebra-julia/) · [Numerical Analysis with Python](https://airina-labs.github.io/numerical-analysis-python/)
+- [Full catalogue](https://airina-labs.github.io/courses/)
+- [Deep Learning PDF notes (FR + EN)](https://airina-labs.github.io/courses/applied/apprentissage-profond/)

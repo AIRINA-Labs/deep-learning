@@ -1,0 +1,33 @@
+/* AIRINA Labs — Deep Learning course site · brand touches on cosmo */
+
+:root {
+  --airina-forest: #2D6A4F;
+  --airina-orange: #C97A1F;
+  --airina-cream:  #F2EBD3;
+  --dl-crimson:    #8B2635;
+  --dl-rose:       #D97070;
+}
+
+.navbar.bg-primary, .navbar-dark.bg-primary {
+  background-color: var(--dl-crimson) !important;
+}
+
+.quarto-section-identifier { display: none; }
+h2 {
+  border-left: 3px solid var(--dl-crimson);
+  padding-left: 0.6rem;
+  margin-top: 2.2rem;
+}
+
+.callout-note     { border-left-color: var(--dl-crimson); }
+.callout-warning  { border-left-color: var(--airina-orange); }
+.callout-important{ border-left-color: var(--dl-rose); }
+.callout-tip      { border-left-color: var(--airina-forest); }
+
+#TOC a.active, #TOC a:hover { color: var(--dl-crimson); }
+.code-copy-button:hover { color: var(--airina-orange); }
+
+.page-footer {
+  background: var(--airina-cream) !important;
+  font-family: system-ui, -apple-system, sans-serif;
+}
