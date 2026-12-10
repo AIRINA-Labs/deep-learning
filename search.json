@@ -1,5 +1,75 @@
 [
   {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "Deep Learning",
+    "section": "",
+    "text": "Deep learning is where capacity and data meet gradient-based optimisation. The last decade has shown that given enough of each, a simple recipe — stack differentiable layers, compute gradients, step toward lower loss — scales from MNIST to GPT-4. This course covers that recipe honestly: when it works, when it doesn’t, and what you need to know to make it work in your domain.\nThree architectures get full treatment: fully-connected networks (the universal approximator that shows up inside everything else), convolutional networks (the right inductive bias for images), transformers (the right inductive bias for sequences, and most other things). The final lecture is the one most tutorials skip: the training-in-practice patterns — optimisers, regularisation, scheduling, mixed precision — that separate working models from dead ones.",
+    "crumbs": [
+      "Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#what-this-course-is",
+    "href": "index.html#what-this-course-is",
+    "title": "Deep Learning",
+    "section": "",
+    "text": "Deep learning is where capacity and data meet gradient-based optimisation. The last decade has shown that given enough of each, a simple recipe — stack differentiable layers, compute gradients, step toward lower loss — scales from MNIST to GPT-4. This course covers that recipe honestly: when it works, when it doesn’t, and what you need to know to make it work in your domain.\nThree architectures get full treatment: fully-connected networks (the universal approximator that shows up inside everything else), convolutional networks (the right inductive bias for images), transformers (the right inductive bias for sequences, and most other things). The final lecture is the one most tutorials skip: the training-in-practice patterns — optimisers, regularisation, scheduling, mixed precision — that separate working models from dead ones.",
+    "crumbs": [
+      "Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#how-to-use-this-site",
+    "href": "index.html#how-to-use-this-site",
+    "title": "Deep Learning",
+    "section": "How to use this site",
+    "text": "How to use this site\n\nLectures cover architectures, math, and what each component buys you.\nLabs are PyTorch notebooks. Code shown statically in the scaffold (execute.eval: false); enable execution locally when you have a GPU or want to run on CPU.\nResources collects canonical references, PyTorch docs, and the model zoo of each major architecture family.",
+    "crumbs": [
+      "Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#lectures",
+    "href": "index.html#lectures",
+    "title": "Deep Learning",
+    "section": "Lectures",
+    "text": "Lectures\n\n\n\n\n\n\nTitle\n\n\n\nSubtitle\n\n\n\n\n\n\n\n\n1 · From ML to DL\n\n\nWhat changes when the model is deep\n\n\n\n\n\n\n2 · MLPs and backpropagation\n\n\nThe universal approximator and how to train it\n\n\n\n\n\n\n3 · Convolutional networks\n\n\nThe right inductive bias for grid-structured data\n\n\n\n\n\n\n4 · Transformers\n\n\nAttention, and why it ate the field\n\n\n\n\n\n\n5 · Training in practice\n\n\nOptimizers, scheduling, regularisation, mixed precision — what tutorials skip\n\n\n\n\n\n\nNo matching items",
+    "crumbs": [
+      "Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#labs",
+    "href": "index.html#labs",
+    "title": "Deep Learning",
+    "section": "Labs",
+    "text": "Labs\n\n\n\n\n\n\nTitle\n\n\n\nSubtitle\n\n\n\n\n\n\n\n\nLab 1 · First network on MNIST\n\n\nAn MLP, a CNN, and the full training loop — 150 lines of PyTorch\n\n\n\n\n\n\nNo matching items",
+    "crumbs": [
+      "Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#where-this-fits",
+    "href": "index.html#where-this-fits",
+    "title": "Deep Learning",
+    "section": "Where this fits",
+    "text": "Where this fits\nOne course from the AIRINA Labs catalogue. Prerequisites:\n\nMachine Learning — the classical ML course that sets up loss functions, overfitting, evaluation discipline\nLinear Algebra with Julia — matrix multiplications, gradients, backprop all boil down to linear algebra\nNumerical Analysis with Python — optimisation and conditioning matter here\n\nNatural follow-ups:\n\nMLOps — training a model is step 4 of 7; MLOps covers the rest\nTDA — topological features on deep-learning activations are an active research direction",
+    "crumbs": [
+      "Overview"
+    ]
+  },
+  {
+    "objectID": "index.html#take-this-course-home",
+    "href": "index.html#take-this-course-home",
+    "title": "Deep Learning",
+    "section": "Take this course home",
+    "text": "Take this course home\n\nRepository. https://github.com/AIRINA-Labs/deep-learning — source for every lecture, lab, and figure. Licensed CC BY 4.0; remix freely with attribution.\nFull archive (.zip). deep-learning-main.zip — the complete course tree as a snapshot; read offline or fork locally.\nFix a bug / suggest a change. Open an issue, or click Edit this page in the top-right of any lecture to send a pull request.",
+    "crumbs": [
+      "Overview"
+    ]
+  },
+  {
     "objectID": "labs/01-first-net.html",
     "href": "labs/01-first-net.html",
     "title": "Lab 1 · First network on MNIST",
@@ -132,233 +202,163 @@
     ]
   },
   {
-    "objectID": "about.html",
-    "href": "about.html",
-    "title": "About this course",
+    "objectID": "resources.html",
+    "href": "resources.html",
+    "title": "Resources",
     "section": "",
-    "text": "A graduate / professional course on deep learning, delivered open-access by AIRINA Labs. The applied-track companion to the Machine Learning course — this is where you go next.",
+    "text": "Goodfellow, Bengio, Courville, Deep Learning. Free PDF: https://www.deeplearningbook.org/. The textbook; 2016 but still the most comprehensive treatment of the math.\nPrince, Understanding Deep Learning (MIT Press, 2023). Free PDF: https://udlbook.github.io/udlbook/. The modern successor — well-organised, up to 2023’s architectures.\nZhang, Lipton, Li, Smola, Dive into Deep Learning. Free + interactive: https://d2l.ai/. Code + text side-by-side.\nHuyen, AI Engineering (O’Reilly, 2024). Practical LLM + deployment focus.",
     "crumbs": [
       "Overview",
-      "About"
+      "Resources"
     ]
   },
   {
-    "objectID": "about.html#scope-and-audience",
-    "href": "about.html#scope-and-audience",
-    "title": "About this course",
+    "objectID": "resources.html#canonical-references",
+    "href": "resources.html#canonical-references",
+    "title": "Resources",
     "section": "",
-    "text": "A graduate / professional course on deep learning, delivered open-access by AIRINA Labs. The applied-track companion to the Machine Learning course — this is where you go next.",
+    "text": "Goodfellow, Bengio, Courville, Deep Learning. Free PDF: https://www.deeplearningbook.org/. The textbook; 2016 but still the most comprehensive treatment of the math.\nPrince, Understanding Deep Learning (MIT Press, 2023). Free PDF: https://udlbook.github.io/udlbook/. The modern successor — well-organised, up to 2023’s architectures.\nZhang, Lipton, Li, Smola, Dive into Deep Learning. Free + interactive: https://d2l.ai/. Code + text side-by-side.\nHuyen, AI Engineering (O’Reilly, 2024). Practical LLM + deployment focus.",
     "crumbs": [
       "Overview",
-      "About"
+      "Resources"
     ]
   },
   {
-    "objectID": "about.html#prerequisites",
-    "href": "about.html#prerequisites",
-    "title": "About this course",
-    "section": "Prerequisites",
-    "text": "Prerequisites\n\n\n\nTopic\nLevel needed\n\n\n\n\nClassical ML\nSee our ML course\n\n\nLinear algebra\nMatrix multiply, chain rule in matrix form\n\n\nMultivariable calculus\nGradients, Jacobians\n\n\nProbability\nBasic — some Bayesian work in later labs\n\n\nPython\nPyTorch-ready — comfortable with numpy, OOP, context managers",
+    "objectID": "resources.html#papers-worth-reading",
+    "href": "resources.html#papers-worth-reading",
+    "title": "Resources",
+    "section": "Papers worth reading",
+    "text": "Papers worth reading\nThe foundational set (pre-transformer): - Rumelhart, Hinton, Williams (1986) — backprop - Krizhevsky, Sutskever, Hinton (2012) — AlexNet, the paper that started the revolution - Simonyan, Zisserman (2014) — VGG, why depth matters - He et al. (2015) — ResNet, skip connections\nThe transformer era: - Vaswani et al. (2017) — Attention is All You Need - Devlin et al. (2018) — BERT - Brown et al. (2020) — GPT-3 and few-shot learning - Dosovitskiy et al. (2020) — ViT (vision transformer)\nScaling and training: - Kaplan et al. (2020) — scaling laws - Hoffmann et al. (2022) — Chinchilla scaling - You et al. (2019) — LAMB - Loshchilov, Hutter (2017) — AdamW",
     "crumbs": [
       "Overview",
-      "About"
+      "Resources"
     ]
   },
   {
-    "objectID": "about.html#software",
-    "href": "about.html#software",
-    "title": "About this course",
-    "section": "Software",
-    "text": "Software\n# CPU-only setup is enough for the first two labs\npip install torch torchvision matplotlib tqdm\n# GPU setup (if you have an NVIDIA GPU):\n# See https://pytorch.org/get-started/locally/ for the current CUDA-matched install command\nA pinned requirements.txt ships when labs stabilise.",
+    "objectID": "resources.html#pytorch-ecosystem",
+    "href": "resources.html#pytorch-ecosystem",
+    "title": "Resources",
+    "section": "PyTorch ecosystem",
+    "text": "PyTorch ecosystem\n\n\n\nPackage\nRole\n\n\n\n\ntorch\nCore — autograd, tensors, nn\n\n\ntorchvision\nImage datasets, pretrained CNN/ViT, transforms\n\n\ntransformers (Hugging Face)\nPretrained language models, pipelines\n\n\npytorch-lightning\nTraining loop + distributed + mixed precision\n\n\naccelerate\nLightweight alternative to Lightning\n\n\nwandb / mlflow\nExperiment tracking (see MLOps course)\n\n\ntimm\nPretrained vision models, better than torchvision\n\n\neinops\nReadable tensor reshaping",
     "crumbs": [
       "Overview",
-      "About"
+      "Resources"
     ]
   },
   {
-    "objectID": "about.html#why-pytorch",
-    "href": "about.html#why-pytorch",
-    "title": "About this course",
-    "section": "Why PyTorch",
-    "text": "Why PyTorch\nWe use PyTorch (not Keras or JAX) because:\n\nIt is currently the standard in research, meaning the papers you want to reproduce ship PyTorch code.\nThe imperative “define-by-run” style maps cleanly to the math — the code looks like the gradient graph.\nNative integration with the Hugging Face / transformers / lightning / accelerate ecosystem is strongest here.\n\nJAX is a defensible alternative for research code; Keras is defensible for teaching. We pick PyTorch.",
+    "objectID": "resources.html#compute",
+    "href": "resources.html#compute",
+    "title": "Resources",
+    "section": "Compute",
+    "text": "Compute\n\nLocal CPU: fine for MNIST, slow for anything else.\nLocal GPU: a used RTX 3060 or 3090 goes a long way for teaching and small research.\nColab: free T4 GPUs, limited runtime.\nKaggle: free P100/T4, 30 hours/week.\nPaid: Lambda Labs, RunPod, Vast.ai, or the big three clouds.",
     "crumbs": [
       "Overview",
-      "About"
+      "Resources"
     ]
   },
   {
-    "objectID": "about.html#licence",
-    "href": "about.html#licence",
-    "title": "About this course",
-    "section": "Licence",
-    "text": "Licence\n\nContent: CC BY 4.0\nCode: MIT",
+    "objectID": "resources.html#related-airina-courses",
+    "href": "resources.html#related-airina-courses",
+    "title": "Resources",
+    "section": "Related AIRINA courses",
+    "text": "Related AIRINA courses\n\nMachine Learning — the prerequisite\nMLOps — how to ship DL models\nLinear Algebra with Julia — the math under backprop\nNumerical Analysis with Python — optimiser math\nTDA — topological features on activations, an active research direction",
     "crumbs": [
       "Overview",
-      "About"
+      "Resources"
     ]
   },
   {
-    "objectID": "about.html#citation",
-    "href": "about.html#citation",
-    "title": "About this course",
-    "section": "Citation",
-    "text": "Citation\n@misc{airina2026dl,\n  title        = {Deep Learning},\n  author       = {{AIRINA Labs}},\n  year         = {2026},\n  howpublished = {\\url{https://airina-labs.github.io/deep-learning/}}\n}",
+    "objectID": "resources.html#datasets-for-practice",
+    "href": "resources.html#datasets-for-practice",
+    "title": "Resources",
+    "section": "Datasets for practice",
+    "text": "Datasets for practice\n\nMNIST / FashionMNIST — toy, for pedagogy\nCIFAR-10 / CIFAR-100 — real for small models\nImageNet — large-scale pretraining ground truth\nGLUE / SuperGLUE — NLP benchmarks\nThe Pile / C4 — large-scale text corpora for pretraining",
     "crumbs": [
       "Overview",
-      "About"
+      "Resources"
     ]
   },
   {
-    "objectID": "about.html#related",
-    "href": "about.html#related",
-    "title": "About this course",
-    "section": "Related",
-    "text": "Related\n\nSix sister sites: Machine Learning · MLOps · TDA · Linear Algebra with Julia · Numerical Analysis with Python\nFull catalogue\nDeep Learning PDF notes (FR + EN)",
+    "objectID": "resources.html#suggested-exercise-sequence",
+    "href": "resources.html#suggested-exercise-sequence",
+    "title": "Resources",
+    "section": "Suggested exercise sequence",
+    "text": "Suggested exercise sequence\n\nReproduce Lab 1 on FashionMNIST. Does the CNN gap over MLP widen? (Yes — richer textures benefit more from convolutional inductive bias.)\nModify the CNN to add BatchNorm after each Conv2d. Compare convergence speed.\nFine-tune a pretrained ResNet18 on CIFAR-10. Compare to training from scratch.\nTrain a small transformer encoder on IMDB sentiment classification. Benchmark against a bag-of-words logistic regression (from the ML course).",
     "crumbs": [
       "Overview",
-      "About"
+      "Resources"
     ]
   },
   {
-    "objectID": "index.html",
-    "href": "index.html",
-    "title": "Deep Learning",
+    "objectID": "lectures/04-transformers.html",
+    "href": "lectures/04-transformers.html",
+    "title": "4 · Transformers",
     "section": "",
-    "text": "Deep learning is where capacity and data meet gradient-based optimisation. The last decade has shown that given enough of each, a simple recipe — stack differentiable layers, compute gradients, step toward lower loss — scales from MNIST to GPT-4. This course covers that recipe honestly: when it works, when it doesn’t, and what you need to know to make it work in your domain.\nThree architectures get full treatment: fully-connected networks (the universal approximator that shows up inside everything else), convolutional networks (the right inductive bias for images), transformers (the right inductive bias for sequences, and most other things). The final lecture is the one most tutorials skip: the training-in-practice patterns — optimisers, regularisation, scheduling, mixed precision — that separate working models from dead ones.",
-    "crumbs": [
-      "Overview"
-    ]
-  },
-  {
-    "objectID": "index.html#what-this-course-is",
-    "href": "index.html#what-this-course-is",
-    "title": "Deep Learning",
-    "section": "",
-    "text": "Deep learning is where capacity and data meet gradient-based optimisation. The last decade has shown that given enough of each, a simple recipe — stack differentiable layers, compute gradients, step toward lower loss — scales from MNIST to GPT-4. This course covers that recipe honestly: when it works, when it doesn’t, and what you need to know to make it work in your domain.\nThree architectures get full treatment: fully-connected networks (the universal approximator that shows up inside everything else), convolutional networks (the right inductive bias for images), transformers (the right inductive bias for sequences, and most other things). The final lecture is the one most tutorials skip: the training-in-practice patterns — optimisers, regularisation, scheduling, mixed precision — that separate working models from dead ones.",
-    "crumbs": [
-      "Overview"
-    ]
-  },
-  {
-    "objectID": "index.html#how-to-use-this-site",
-    "href": "index.html#how-to-use-this-site",
-    "title": "Deep Learning",
-    "section": "How to use this site",
-    "text": "How to use this site\n\nLectures cover architectures, math, and what each component buys you.\nLabs are PyTorch notebooks. Code shown statically in the scaffold (execute.eval: false); enable execution locally when you have a GPU or want to run on CPU.\nResources collects canonical references, PyTorch docs, and the model zoo of each major architecture family.",
-    "crumbs": [
-      "Overview"
-    ]
-  },
-  {
-    "objectID": "index.html#lectures",
-    "href": "index.html#lectures",
-    "title": "Deep Learning",
-    "section": "Lectures",
-    "text": "Lectures\n\n\n\n\n\n\nTitle\n\n\n\nSubtitle\n\n\n\n\n\n\n\n\n1 · From ML to DL\n\n\nWhat changes when the model is deep\n\n\n\n\n\n\n2 · MLPs and backpropagation\n\n\nThe universal approximator and how to train it\n\n\n\n\n\n\n3 · Convolutional networks\n\n\nThe right inductive bias for grid-structured data\n\n\n\n\n\n\n4 · Transformers\n\n\nAttention, and why it ate the field\n\n\n\n\n\n\n5 · Training in practice\n\n\nOptimizers, scheduling, regularisation, mixed precision — what tutorials skip\n\n\n\n\n\n\nNo matching items",
-    "crumbs": [
-      "Overview"
-    ]
-  },
-  {
-    "objectID": "index.html#labs",
-    "href": "index.html#labs",
-    "title": "Deep Learning",
-    "section": "Labs",
-    "text": "Labs\n\n\n\n\n\n\nTitle\n\n\n\nSubtitle\n\n\n\n\n\n\n\n\nLab 1 · First network on MNIST\n\n\nAn MLP, a CNN, and the full training loop — 150 lines of PyTorch\n\n\n\n\n\n\nNo matching items",
-    "crumbs": [
-      "Overview"
-    ]
-  },
-  {
-    "objectID": "index.html#where-this-fits",
-    "href": "index.html#where-this-fits",
-    "title": "Deep Learning",
-    "section": "Where this fits",
-    "text": "Where this fits\nOne course from the AIRINA Labs catalogue. Prerequisites:\n\nMachine Learning — the classical ML course that sets up loss functions, overfitting, evaluation discipline\nLinear Algebra with Julia — matrix multiplications, gradients, backprop all boil down to linear algebra\nNumerical Analysis with Python — optimisation and conditioning matter here\n\nNatural follow-ups:\n\nMLOps — training a model is step 4 of 7; MLOps covers the rest\nTDA — topological features on deep-learning activations are an active research direction",
-    "crumbs": [
-      "Overview"
-    ]
-  },
-  {
-    "objectID": "index.html#take-this-course-home",
-    "href": "index.html#take-this-course-home",
-    "title": "Deep Learning",
-    "section": "Take this course home",
-    "text": "Take this course home\n\nRepository. https://github.com/AIRINA-Labs/deep-learning — source for every lecture, lab, and figure. Licensed CC BY 4.0; remix freely with attribution.\nFull archive (.zip). deep-learning-main.zip — the complete course tree as a snapshot; read offline or fork locally.\nFix a bug / suggest a change. Open an issue, or click Edit this page in the top-right of any lecture to send a pull request.",
-    "crumbs": [
-      "Overview"
-    ]
-  },
-  {
-    "objectID": "lectures/01-ml-to-dl.html",
-    "href": "lectures/01-ml-to-dl.html",
-    "title": "1 · From ML to DL",
-    "section": "",
-    "text": "Classical ML asks you to design features by hand (a great deal of domain expertise), then fit a simple model on top. Deep learning asks you to design an architecture (the shape of the computation), then let the model learn its own features through gradient descent. The bet is that for perception-like tasks (vision, language, audio), designing architectures is easier than designing features. The last decade suggests the bet was right for those domains; the bet is less clear for structured tabular data, where gradient-boosted trees still routinely win.",
+    "text": "WarningStatus\n\n\n\nDraft outline — figures and full attention derivation to follow.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "1 · From ML to DL"
+      "4 · Transformers"
     ]
   },
   {
-    "objectID": "lectures/01-ml-to-dl.html#the-jump-in-one-paragraph",
-    "href": "lectures/01-ml-to-dl.html#the-jump-in-one-paragraph",
-    "title": "1 · From ML to DL",
-    "section": "",
-    "text": "Classical ML asks you to design features by hand (a great deal of domain expertise), then fit a simple model on top. Deep learning asks you to design an architecture (the shape of the computation), then let the model learn its own features through gradient descent. The bet is that for perception-like tasks (vision, language, audio), designing architectures is easier than designing features. The last decade suggests the bet was right for those domains; the bet is less clear for structured tabular data, where gradient-boosted trees still routinely win.",
+    "objectID": "lectures/04-transformers.html#attention-in-one-line",
+    "href": "lectures/04-transformers.html#attention-in-one-line",
+    "title": "4 · Transformers",
+    "section": "Attention in one line",
+    "text": "Attention in one line\nGiven a sequence of vectors x_1, \\ldots, x_n (each \\in \\mathbb{R}^d), self-attention computes new vectors y_1, \\ldots, y_n where each y_i is a weighted sum of all x_j, with weights learned to depend on the pair (x_i, x_j).\nFormally, project X \\in \\mathbb{R}^{n \\times d} into queries, keys, values: \nQ = X W_Q, \\quad K = X W_K, \\quad V = X W_V,\n then compute \n\\mathrm{Attention}(Q, K, V) = \\mathrm{softmax}\\!\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right) V.\n\nThree things to notice:\n\nNo sequential dependency. Every position attends to every other position in parallel. No recurrence; GPUs love this.\nPermutation-invariant (almost). Without positional encodings, attention doesn’t know which token came first. That’s why transformers need them.\nQuadratic in sequence length. Computing QK^T is O(n^2 d). This is why long-context transformers are an active research area.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "1 · From ML to DL"
+      "4 · Transformers"
     ]
   },
   {
-    "objectID": "lectures/01-ml-to-dl.html#three-things-dl-assumes-that-classical-ml-did-not",
-    "href": "lectures/01-ml-to-dl.html#three-things-dl-assumes-that-classical-ml-did-not",
-    "title": "1 · From ML to DL",
-    "section": "Three things DL assumes that classical ML did not",
-    "text": "Three things DL assumes that classical ML did not\n\n1. Differentiability end-to-end\nEvery operation in a neural network is differentiable with respect to its parameters. This lets you compute gradients of the loss with respect to any parameter via the chain rule (backpropagation), and use first-order methods (SGD, Adam) to optimise. If a component is not differentiable, you need a workaround (straight-through estimators, REINFORCE gradients, Gumbel-softmax).\n\n\n2. Compositionality via layers\nStacking L linear transformations W_L (W_{L-1} \\cdots W_1 x) gives you back one linear transformation. Not useful. The trick: insert a nonlinearity \\sigma between each linear layer: \nf(x) = W_L \\sigma(W_{L-1} \\sigma(\\cdots \\sigma(W_1 x) \\cdots)).\n The composition is now a nonlinear function whose expressivity grows with depth. Universal-approximation theorems say a wide-enough one-hidden-layer MLP can approximate any continuous function on a compact set — but wide-enough can be exponential. Depth lets you trade width for depth.\n\n\n3. Over-parametrisation is fine (and often required)\nClassical statistics says: more parameters than data = overfit. Deep learning says: 10× more parameters than data is normal, and the model still generalises. The phenomenon has a name — benign overfitting — and an unfinished theory. What it means practically: don’t reach for smaller models by default, reach for better regularisation (dropout, weight decay, data augmentation, early stopping).",
+    "objectID": "lectures/04-transformers.html#the-transformer-block",
+    "href": "lectures/04-transformers.html#the-transformer-block",
+    "title": "4 · Transformers",
+    "section": "The transformer block",
+    "text": "The transformer block\nclass TransformerBlock(nn.Module):\n    def __init__(self, d, n_heads, ff_dim, dropout=0.1):\n        super().__init__()\n        self.attn = nn.MultiheadAttention(d, n_heads, dropout=dropout, batch_first=True)\n        self.ff = nn.Sequential(\n            nn.Linear(d, ff_dim), nn.GELU(), nn.Linear(ff_dim, d),\n        )\n        self.norm1 = nn.LayerNorm(d)\n        self.norm2 = nn.LayerNorm(d)\n        self.dropout = nn.Dropout(dropout)\n\n    def forward(self, x, mask=None):\n        a, _ = self.attn(self.norm1(x), self.norm1(x), self.norm1(x), attn_mask=mask)\n        x = x + self.dropout(a)\n        x = x + self.dropout(self.ff(self.norm2(x)))\n        return x\nThree features matter:\n\nMulti-head attention — run attention in parallel with h different projections. Different heads learn different relationships.\nPre-norm vs post-norm — the LayerNorm goes before the sub-layer in modern implementations. Trains deeper networks more stably.\nResidual connections — x = x + sublayer(x). Same idea as ResNet.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "1 · From ML to DL"
+      "4 · Transformers"
     ]
   },
   {
-    "objectID": "lectures/01-ml-to-dl.html#when-to-reach-for-dl-when-not-to",
-    "href": "lectures/01-ml-to-dl.html#when-to-reach-for-dl-when-not-to",
-    "title": "1 · From ML to DL",
-    "section": "When to reach for DL, when not to",
-    "text": "When to reach for DL, when not to\n\n\n\n\n\n\n\nDomain\nReach for\n\n\n\n\nTabular, &lt; 1M rows\nGradient-boosted trees (XGBoost / LightGBM)\n\n\nTabular, &gt; 1M rows, feature engineering is hard\nMLP or TabNet, benchmark against GBT\n\n\nImages\nCNN or Vision Transformer\n\n\nText / tokens\nTransformer (GPT-family, BERT-family)\n\n\nAudio\n1D CNN or transformer\n\n\nSequences, multimodal\nTransformer\n\n\nSmall data (&lt; 10k)\nRarely DL; classical ML or a pretrained model fine-tuned\n\n\nLow-latency embedded\nSmall models (MobileNet-class), TensorFlow Lite / ONNX\n\n\n\nA rule of thumb: if you have fewer than 10,000 labelled examples and no pretrained model for your domain, the classical ML pipeline will usually beat a from-scratch deep network.",
+    "objectID": "lectures/04-transformers.html#why-transformers-ate-the-field",
+    "href": "lectures/04-transformers.html#why-transformers-ate-the-field",
+    "title": "4 · Transformers",
+    "section": "Why transformers ate the field",
+    "text": "Why transformers ate the field\n\nScales with compute. Doubling parameters and data has given predictable improvements for ~5 years (scaling laws).\nTransfers across tasks. One pretrained backbone, many downstream tasks.\nUnified interface. Vision, language, audio, protein sequences, time series — all tokenise cleanly.\n\nThe current state of play (as of 2026): transformers dominate language, are competitive in vision (ViT, DiT), and are strong in time-series forecasting (Chronos, PatchTST). CNNs still win when you need parameter efficiency on small datasets.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "1 · From ML to DL"
+      "4 · Transformers"
     ]
   },
   {
-    "objectID": "lectures/01-ml-to-dl.html#a-worked-example-linear-regression-as-the-smallest-neural-network",
-    "href": "lectures/01-ml-to-dl.html#a-worked-example-linear-regression-as-the-smallest-neural-network",
-    "title": "1 · From ML to DL",
-    "section": "A worked example: linear regression as the smallest neural network",
-    "text": "A worked example: linear regression as the smallest neural network\nimport torch\nimport torch.nn as nn\nimport torch.optim as optim\n\n# A single-layer \"network\" — equivalent to linear regression\nmodel = nn.Linear(in_features=3, out_features=1)\nloss_fn = nn.MSELoss()\noptimizer = optim.SGD(model.parameters(), lr=1e-2)\n\n# One training step\nx = torch.randn(32, 3)        # batch of 32, 3 features\ny = torch.randn(32, 1)        # targets\npred = model(x)\nloss = loss_fn(pred, y)\nloss.backward()               # computes gradients\noptimizer.step()              # updates parameters\nThis six-line snippet is the complete deep-learning training loop. Every DL system you’ll build is this loop with:\n\na more complex model,\na different loss_fn,\na smarter optimizer,\nmore data,\na lot more compute.\n\nThe core idea is unchanged.",
+    "objectID": "lectures/04-transformers.html#three-useful-variants",
+    "href": "lectures/04-transformers.html#three-useful-variants",
+    "title": "4 · Transformers",
+    "section": "Three useful variants",
+    "text": "Three useful variants\n\n\n\nVariant\nWhere used\n\n\n\n\nEncoder-only (BERT)\nClassification, retrieval, embeddings\n\n\nDecoder-only (GPT)\nGeneration\n\n\nEncoder-decoder (T5, BART)\nTranslation, summarisation",
     "crumbs": [
       "Overview",
       "Lectures",
-      "1 · From ML to DL"
+      "4 · Transformers"
     ]
   },
   {
-    "objectID": "lectures/01-ml-to-dl.html#next",
-    "href": "lectures/01-ml-to-dl.html#next",
-    "title": "1 · From ML to DL",
+    "objectID": "lectures/04-transformers.html#next",
+    "href": "lectures/04-transformers.html#next",
+    "title": "4 · Transformers",
     "section": "Next",
-    "text": "Next\n→ Lecture 2 · MLPs and backpropagation",
+    "text": "Next\n→ Lecture 5 · Training in practice",
     "crumbs": [
       "Overview",
       "Lectures",
-      "1 · From ML to DL"
+      "4 · Transformers"
     ]
   },
   {
@@ -470,75 +470,75 @@
     ]
   },
   {
-    "objectID": "lectures/02-mlp-backprop.html",
-    "href": "lectures/02-mlp-backprop.html",
-    "title": "2 · MLPs and backpropagation",
+    "objectID": "lectures/01-ml-to-dl.html",
+    "href": "lectures/01-ml-to-dl.html",
+    "title": "1 · From ML to DL",
     "section": "",
-    "text": "A multilayer perceptron (MLP) is a stack of fully-connected layers interleaved with nonlinear activations:\n\nh_0 = x, \\qquad h_\\ell = \\sigma(W_\\ell h_{\\ell - 1} + b_\\ell), \\qquad \\hat{y} = W_L h_{L-1} + b_L.\n\n\nW_\\ell \\in \\mathbb{R}^{d_\\ell \\times d_{\\ell-1}}, b_\\ell \\in \\mathbb{R}^{d_\\ell} are the parameters.\n\\sigma is the activation — ReLU (\\max(0, z)) by default, GELU in modern transformers.\nL is the depth; (d_1, \\ldots, d_{L-1}) is the width.\n\nIn PyTorch:\nimport torch.nn as nn\n\nclass MLP(nn.Module):\n    def __init__(self, in_dim, hidden, out_dim):\n        super().__init__()\n        self.net = nn.Sequential(\n            nn.Linear(in_dim,  hidden), nn.ReLU(),\n            nn.Linear(hidden, hidden), nn.ReLU(),\n            nn.Linear(hidden,  out_dim),\n        )\n\n    def forward(self, x):\n        return self.net(x)",
+    "text": "Classical ML asks you to design features by hand (a great deal of domain expertise), then fit a simple model on top. Deep learning asks you to design an architecture (the shape of the computation), then let the model learn its own features through gradient descent. The bet is that for perception-like tasks (vision, language, audio), designing architectures is easier than designing features. The last decade suggests the bet was right for those domains; the bet is less clear for structured tabular data, where gradient-boosted trees still routinely win.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "2 · MLPs and backpropagation"
+      "1 · From ML to DL"
     ]
   },
   {
-    "objectID": "lectures/02-mlp-backprop.html#the-multilayer-perceptron",
-    "href": "lectures/02-mlp-backprop.html#the-multilayer-perceptron",
-    "title": "2 · MLPs and backpropagation",
+    "objectID": "lectures/01-ml-to-dl.html#the-jump-in-one-paragraph",
+    "href": "lectures/01-ml-to-dl.html#the-jump-in-one-paragraph",
+    "title": "1 · From ML to DL",
     "section": "",
-    "text": "A multilayer perceptron (MLP) is a stack of fully-connected layers interleaved with nonlinear activations:\n\nh_0 = x, \\qquad h_\\ell = \\sigma(W_\\ell h_{\\ell - 1} + b_\\ell), \\qquad \\hat{y} = W_L h_{L-1} + b_L.\n\n\nW_\\ell \\in \\mathbb{R}^{d_\\ell \\times d_{\\ell-1}}, b_\\ell \\in \\mathbb{R}^{d_\\ell} are the parameters.\n\\sigma is the activation — ReLU (\\max(0, z)) by default, GELU in modern transformers.\nL is the depth; (d_1, \\ldots, d_{L-1}) is the width.\n\nIn PyTorch:\nimport torch.nn as nn\n\nclass MLP(nn.Module):\n    def __init__(self, in_dim, hidden, out_dim):\n        super().__init__()\n        self.net = nn.Sequential(\n            nn.Linear(in_dim,  hidden), nn.ReLU(),\n            nn.Linear(hidden, hidden), nn.ReLU(),\n            nn.Linear(hidden,  out_dim),\n        )\n\n    def forward(self, x):\n        return self.net(x)",
+    "text": "Classical ML asks you to design features by hand (a great deal of domain expertise), then fit a simple model on top. Deep learning asks you to design an architecture (the shape of the computation), then let the model learn its own features through gradient descent. The bet is that for perception-like tasks (vision, language, audio), designing architectures is easier than designing features. The last decade suggests the bet was right for those domains; the bet is less clear for structured tabular data, where gradient-boosted trees still routinely win.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "2 · MLPs and backpropagation"
+      "1 · From ML to DL"
     ]
   },
   {
-    "objectID": "lectures/02-mlp-backprop.html#backpropagation-in-one-page",
-    "href": "lectures/02-mlp-backprop.html#backpropagation-in-one-page",
-    "title": "2 · MLPs and backpropagation",
-    "section": "Backpropagation in one page",
-    "text": "Backpropagation in one page\nGiven a loss \\mathcal{L}(\\hat{y}, y), we want \\partial \\mathcal{L} / \\partial W_\\ell for every \\ell. Compute by the chain rule, backwards from the output.\nLet z_\\ell = W_\\ell h_{\\ell-1} + b_\\ell (pre-activation) and h_\\ell = \\sigma(z_\\ell). Define the gradient flowing into layer \\ell as \\delta_\\ell = \\partial \\mathcal{L} / \\partial z_\\ell. Then:\n\n\\delta_L = \\nabla_{\\hat{y}} \\mathcal{L}, \\qquad\n\\delta_\\ell = (W_{\\ell+1}^T \\delta_{\\ell+1}) \\odot \\sigma'(z_\\ell).\n\nAnd the parameter gradients are:\n\n\\frac{\\partial \\mathcal{L}}{\\partial W_\\ell} = \\delta_\\ell h_{\\ell-1}^T, \\qquad\n\\frac{\\partial \\mathcal{L}}{\\partial b_\\ell} = \\delta_\\ell.\n\nPyTorch (and every modern DL framework) implements this automatically via reverse-mode automatic differentiation. You just write the forward pass; loss.backward() computes every gradient.",
+    "objectID": "lectures/01-ml-to-dl.html#three-things-dl-assumes-that-classical-ml-did-not",
+    "href": "lectures/01-ml-to-dl.html#three-things-dl-assumes-that-classical-ml-did-not",
+    "title": "1 · From ML to DL",
+    "section": "Three things DL assumes that classical ML did not",
+    "text": "Three things DL assumes that classical ML did not\n\n1. Differentiability end-to-end\nEvery operation in a neural network is differentiable with respect to its parameters. This lets you compute gradients of the loss with respect to any parameter via the chain rule (backpropagation), and use first-order methods (SGD, Adam) to optimise. If a component is not differentiable, you need a workaround (straight-through estimators, REINFORCE gradients, Gumbel-softmax).\n\n\n2. Compositionality via layers\nStacking L linear transformations W_L (W_{L-1} \\cdots W_1 x) gives you back one linear transformation. Not useful. The trick: insert a nonlinearity \\sigma between each linear layer: \nf(x) = W_L \\sigma(W_{L-1} \\sigma(\\cdots \\sigma(W_1 x) \\cdots)).\n The composition is now a nonlinear function whose expressivity grows with depth. Universal-approximation theorems say a wide-enough one-hidden-layer MLP can approximate any continuous function on a compact set — but wide-enough can be exponential. Depth lets you trade width for depth.\n\n\n3. Over-parametrisation is fine (and often required)\nClassical statistics says: more parameters than data = overfit. Deep learning says: 10× more parameters than data is normal, and the model still generalises. The phenomenon has a name — benign overfitting — and an unfinished theory. What it means practically: don’t reach for smaller models by default, reach for better regularisation (dropout, weight decay, data augmentation, early stopping).",
     "crumbs": [
       "Overview",
       "Lectures",
-      "2 · MLPs and backpropagation"
+      "1 · From ML to DL"
     ]
   },
   {
-    "objectID": "lectures/02-mlp-backprop.html#three-things-to-actually-get-right",
-    "href": "lectures/02-mlp-backprop.html#three-things-to-actually-get-right",
-    "title": "2 · MLPs and backpropagation",
-    "section": "Three things to actually get right",
-    "text": "Three things to actually get right\n\n1. Initialisation\nZero-initialising weights breaks symmetry badly (all neurons learn the same thing). Random initialisation is required, but which distribution matters:\n\nXavier (Glorot): W \\sim \\mathcal{N}(0, 2/(d_{in} + d_{out})) — good for tanh/sigmoid.\nKaiming (He): W \\sim \\mathcal{N}(0, 2/d_{in}) — correct for ReLU. Default in PyTorch.\n\nWrong initialisation → gradients vanish or explode → training dies silently.\n\n\n2. The right loss function\nUse the loss that matches your output distribution’s maximum-likelihood assumption:\n\n\n\n\n\n\n\n\nTask\nOutput layer\nLoss\n\n\n\n\nRegression (real-valued)\nlinear\nMSELoss (Gaussian noise)\n\n\nBinary classification\n1 unit\nBCEWithLogitsLoss (not BCELoss — numerical stability)\n\n\nMulti-class classification\nK units\nCrossEntropyLoss (combines softmax + NLL)\n\n\nMulti-label\nK units\nBCEWithLogitsLoss on each output independently\n\n\n\nDo not apply softmax to your logits before CrossEntropyLoss — it does both. Double-softmax is a classic bug that trains a working but weaker model.\n\n\n3. Batch normalisation (or something that replaces it)\nDeep MLPs train much faster with per-layer normalisation. Options:\n\nBatchNorm: normalise activations across the batch dimension. Standard for CNNs, awkward for small batches.\nLayerNorm: normalise across the feature dimension within each example. Standard in transformers.\nGroupNorm: between the two; good when batch size is small.",
+    "objectID": "lectures/01-ml-to-dl.html#when-to-reach-for-dl-when-not-to",
+    "href": "lectures/01-ml-to-dl.html#when-to-reach-for-dl-when-not-to",
+    "title": "1 · From ML to DL",
+    "section": "When to reach for DL, when not to",
+    "text": "When to reach for DL, when not to\n\n\n\n\n\n\n\nDomain\nReach for\n\n\n\n\nTabular, &lt; 1M rows\nGradient-boosted trees (XGBoost / LightGBM)\n\n\nTabular, &gt; 1M rows, feature engineering is hard\nMLP or TabNet, benchmark against GBT\n\n\nImages\nCNN or Vision Transformer\n\n\nText / tokens\nTransformer (GPT-family, BERT-family)\n\n\nAudio\n1D CNN or transformer\n\n\nSequences, multimodal\nTransformer\n\n\nSmall data (&lt; 10k)\nRarely DL; classical ML or a pretrained model fine-tuned\n\n\nLow-latency embedded\nSmall models (MobileNet-class), TensorFlow Lite / ONNX\n\n\n\nA rule of thumb: if you have fewer than 10,000 labelled examples and no pretrained model for your domain, the classical ML pipeline will usually beat a from-scratch deep network.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "2 · MLPs and backpropagation"
+      "1 · From ML to DL"
     ]
   },
   {
-    "objectID": "lectures/02-mlp-backprop.html#the-training-loop-generalised",
-    "href": "lectures/02-mlp-backprop.html#the-training-loop-generalised",
-    "title": "2 · MLPs and backpropagation",
-    "section": "The training loop, generalised",
-    "text": "The training loop, generalised\nfor epoch in range(num_epochs):\n    for x, y in train_loader:\n        x, y = x.to(device), y.to(device)\n        optimizer.zero_grad()\n        pred = model(x)\n        loss = loss_fn(pred, y)\n        loss.backward()\n        optimizer.step()\nThat’s the whole system. Everything else — mixed precision, gradient clipping, learning-rate schedules, early stopping — is modifications of this loop. See Lecture 5.",
+    "objectID": "lectures/01-ml-to-dl.html#a-worked-example-linear-regression-as-the-smallest-neural-network",
+    "href": "lectures/01-ml-to-dl.html#a-worked-example-linear-regression-as-the-smallest-neural-network",
+    "title": "1 · From ML to DL",
+    "section": "A worked example: linear regression as the smallest neural network",
+    "text": "A worked example: linear regression as the smallest neural network\nimport torch\nimport torch.nn as nn\nimport torch.optim as optim\n\n# A single-layer \"network\" — equivalent to linear regression\nmodel = nn.Linear(in_features=3, out_features=1)\nloss_fn = nn.MSELoss()\noptimizer = optim.SGD(model.parameters(), lr=1e-2)\n\n# One training step\nx = torch.randn(32, 3)        # batch of 32, 3 features\ny = torch.randn(32, 1)        # targets\npred = model(x)\nloss = loss_fn(pred, y)\nloss.backward()               # computes gradients\noptimizer.step()              # updates parameters\nThis six-line snippet is the complete deep-learning training loop. Every DL system you’ll build is this loop with:\n\na more complex model,\na different loss_fn,\na smarter optimizer,\nmore data,\na lot more compute.\n\nThe core idea is unchanged.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "2 · MLPs and backpropagation"
+      "1 · From ML to DL"
     ]
   },
   {
-    "objectID": "lectures/02-mlp-backprop.html#next",
-    "href": "lectures/02-mlp-backprop.html#next",
-    "title": "2 · MLPs and backpropagation",
+    "objectID": "lectures/01-ml-to-dl.html#next",
+    "href": "lectures/01-ml-to-dl.html#next",
+    "title": "1 · From ML to DL",
     "section": "Next",
-    "text": "Next\n→ Lecture 3 · Convolutional networks · or try Lab 1 · First network on MNIST",
+    "text": "Next\n→ Lecture 2 · MLPs and backpropagation",
     "crumbs": [
       "Overview",
       "Lectures",
-      "2 · MLPs and backpropagation"
+      "1 · From ML to DL"
     ]
   },
   {
@@ -626,163 +626,163 @@
     ]
   },
   {
-    "objectID": "lectures/04-transformers.html",
-    "href": "lectures/04-transformers.html",
-    "title": "4 · Transformers",
+    "objectID": "lectures/02-mlp-backprop.html",
+    "href": "lectures/02-mlp-backprop.html",
+    "title": "2 · MLPs and backpropagation",
     "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — figures and full attention derivation to follow.",
+    "text": "A multilayer perceptron (MLP) is a stack of fully-connected layers interleaved with nonlinear activations:\n\nh_0 = x, \\qquad h_\\ell = \\sigma(W_\\ell h_{\\ell - 1} + b_\\ell), \\qquad \\hat{y} = W_L h_{L-1} + b_L.\n\n\nW_\\ell \\in \\mathbb{R}^{d_\\ell \\times d_{\\ell-1}}, b_\\ell \\in \\mathbb{R}^{d_\\ell} are the parameters.\n\\sigma is the activation — ReLU (\\max(0, z)) by default, GELU in modern transformers.\nL is the depth; (d_1, \\ldots, d_{L-1}) is the width.\n\nIn PyTorch:\nimport torch.nn as nn\n\nclass MLP(nn.Module):\n    def __init__(self, in_dim, hidden, out_dim):\n        super().__init__()\n        self.net = nn.Sequential(\n            nn.Linear(in_dim,  hidden), nn.ReLU(),\n            nn.Linear(hidden, hidden), nn.ReLU(),\n            nn.Linear(hidden,  out_dim),\n        )\n\n    def forward(self, x):\n        return self.net(x)",
     "crumbs": [
       "Overview",
       "Lectures",
-      "4 · Transformers"
+      "2 · MLPs and backpropagation"
     ]
   },
   {
-    "objectID": "lectures/04-transformers.html#attention-in-one-line",
-    "href": "lectures/04-transformers.html#attention-in-one-line",
-    "title": "4 · Transformers",
-    "section": "Attention in one line",
-    "text": "Attention in one line\nGiven a sequence of vectors x_1, \\ldots, x_n (each \\in \\mathbb{R}^d), self-attention computes new vectors y_1, \\ldots, y_n where each y_i is a weighted sum of all x_j, with weights learned to depend on the pair (x_i, x_j).\nFormally, project X \\in \\mathbb{R}^{n \\times d} into queries, keys, values: \nQ = X W_Q, \\quad K = X W_K, \\quad V = X W_V,\n then compute \n\\mathrm{Attention}(Q, K, V) = \\mathrm{softmax}\\!\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right) V.\n\nThree things to notice:\n\nNo sequential dependency. Every position attends to every other position in parallel. No recurrence; GPUs love this.\nPermutation-invariant (almost). Without positional encodings, attention doesn’t know which token came first. That’s why transformers need them.\nQuadratic in sequence length. Computing QK^T is O(n^2 d). This is why long-context transformers are an active research area.",
+    "objectID": "lectures/02-mlp-backprop.html#the-multilayer-perceptron",
+    "href": "lectures/02-mlp-backprop.html#the-multilayer-perceptron",
+    "title": "2 · MLPs and backpropagation",
+    "section": "",
+    "text": "A multilayer perceptron (MLP) is a stack of fully-connected layers interleaved with nonlinear activations:\n\nh_0 = x, \\qquad h_\\ell = \\sigma(W_\\ell h_{\\ell - 1} + b_\\ell), \\qquad \\hat{y} = W_L h_{L-1} + b_L.\n\n\nW_\\ell \\in \\mathbb{R}^{d_\\ell \\times d_{\\ell-1}}, b_\\ell \\in \\mathbb{R}^{d_\\ell} are the parameters.\n\\sigma is the activation — ReLU (\\max(0, z)) by default, GELU in modern transformers.\nL is the depth; (d_1, \\ldots, d_{L-1}) is the width.\n\nIn PyTorch:\nimport torch.nn as nn\n\nclass MLP(nn.Module):\n    def __init__(self, in_dim, hidden, out_dim):\n        super().__init__()\n        self.net = nn.Sequential(\n            nn.Linear(in_dim,  hidden), nn.ReLU(),\n            nn.Linear(hidden, hidden), nn.ReLU(),\n            nn.Linear(hidden,  out_dim),\n        )\n\n    def forward(self, x):\n        return self.net(x)",
     "crumbs": [
       "Overview",
       "Lectures",
-      "4 · Transformers"
+      "2 · MLPs and backpropagation"
     ]
   },
   {
-    "objectID": "lectures/04-transformers.html#the-transformer-block",
-    "href": "lectures/04-transformers.html#the-transformer-block",
-    "title": "4 · Transformers",
-    "section": "The transformer block",
-    "text": "The transformer block\nclass TransformerBlock(nn.Module):\n    def __init__(self, d, n_heads, ff_dim, dropout=0.1):\n        super().__init__()\n        self.attn = nn.MultiheadAttention(d, n_heads, dropout=dropout, batch_first=True)\n        self.ff = nn.Sequential(\n            nn.Linear(d, ff_dim), nn.GELU(), nn.Linear(ff_dim, d),\n        )\n        self.norm1 = nn.LayerNorm(d)\n        self.norm2 = nn.LayerNorm(d)\n        self.dropout = nn.Dropout(dropout)\n\n    def forward(self, x, mask=None):\n        a, _ = self.attn(self.norm1(x), self.norm1(x), self.norm1(x), attn_mask=mask)\n        x = x + self.dropout(a)\n        x = x + self.dropout(self.ff(self.norm2(x)))\n        return x\nThree features matter:\n\nMulti-head attention — run attention in parallel with h different projections. Different heads learn different relationships.\nPre-norm vs post-norm — the LayerNorm goes before the sub-layer in modern implementations. Trains deeper networks more stably.\nResidual connections — x = x + sublayer(x). Same idea as ResNet.",
+    "objectID": "lectures/02-mlp-backprop.html#backpropagation-in-one-page",
+    "href": "lectures/02-mlp-backprop.html#backpropagation-in-one-page",
+    "title": "2 · MLPs and backpropagation",
+    "section": "Backpropagation in one page",
+    "text": "Backpropagation in one page\nGiven a loss \\mathcal{L}(\\hat{y}, y), we want \\partial \\mathcal{L} / \\partial W_\\ell for every \\ell. Compute by the chain rule, backwards from the output.\nLet z_\\ell = W_\\ell h_{\\ell-1} + b_\\ell (pre-activation) and h_\\ell = \\sigma(z_\\ell). Define the gradient flowing into layer \\ell as \\delta_\\ell = \\partial \\mathcal{L} / \\partial z_\\ell. Then:\n\n\\delta_L = \\nabla_{\\hat{y}} \\mathcal{L}, \\qquad\n\\delta_\\ell = (W_{\\ell+1}^T \\delta_{\\ell+1}) \\odot \\sigma'(z_\\ell).\n\nAnd the parameter gradients are:\n\n\\frac{\\partial \\mathcal{L}}{\\partial W_\\ell} = \\delta_\\ell h_{\\ell-1}^T, \\qquad\n\\frac{\\partial \\mathcal{L}}{\\partial b_\\ell} = \\delta_\\ell.\n\nPyTorch (and every modern DL framework) implements this automatically via reverse-mode automatic differentiation. You just write the forward pass; loss.backward() computes every gradient.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "4 · Transformers"
+      "2 · MLPs and backpropagation"
     ]
   },
   {
-    "objectID": "lectures/04-transformers.html#why-transformers-ate-the-field",
-    "href": "lectures/04-transformers.html#why-transformers-ate-the-field",
-    "title": "4 · Transformers",
-    "section": "Why transformers ate the field",
-    "text": "Why transformers ate the field\n\nScales with compute. Doubling parameters and data has given predictable improvements for ~5 years (scaling laws).\nTransfers across tasks. One pretrained backbone, many downstream tasks.\nUnified interface. Vision, language, audio, protein sequences, time series — all tokenise cleanly.\n\nThe current state of play (as of 2026): transformers dominate language, are competitive in vision (ViT, DiT), and are strong in time-series forecasting (Chronos, PatchTST). CNNs still win when you need parameter efficiency on small datasets.",
+    "objectID": "lectures/02-mlp-backprop.html#three-things-to-actually-get-right",
+    "href": "lectures/02-mlp-backprop.html#three-things-to-actually-get-right",
+    "title": "2 · MLPs and backpropagation",
+    "section": "Three things to actually get right",
+    "text": "Three things to actually get right\n\n1. Initialisation\nZero-initialising weights breaks symmetry badly (all neurons learn the same thing). Random initialisation is required, but which distribution matters:\n\nXavier (Glorot): W \\sim \\mathcal{N}(0, 2/(d_{in} + d_{out})) — good for tanh/sigmoid.\nKaiming (He): W \\sim \\mathcal{N}(0, 2/d_{in}) — correct for ReLU. Default in PyTorch.\n\nWrong initialisation → gradients vanish or explode → training dies silently.\n\n\n2. The right loss function\nUse the loss that matches your output distribution’s maximum-likelihood assumption:\n\n\n\n\n\n\n\n\nTask\nOutput layer\nLoss\n\n\n\n\nRegression (real-valued)\nlinear\nMSELoss (Gaussian noise)\n\n\nBinary classification\n1 unit\nBCEWithLogitsLoss (not BCELoss — numerical stability)\n\n\nMulti-class classification\nK units\nCrossEntropyLoss (combines softmax + NLL)\n\n\nMulti-label\nK units\nBCEWithLogitsLoss on each output independently\n\n\n\nDo not apply softmax to your logits before CrossEntropyLoss — it does both. Double-softmax is a classic bug that trains a working but weaker model.\n\n\n3. Batch normalisation (or something that replaces it)\nDeep MLPs train much faster with per-layer normalisation. Options:\n\nBatchNorm: normalise activations across the batch dimension. Standard for CNNs, awkward for small batches.\nLayerNorm: normalise across the feature dimension within each example. Standard in transformers.\nGroupNorm: between the two; good when batch size is small.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "4 · Transformers"
+      "2 · MLPs and backpropagation"
     ]
   },
   {
-    "objectID": "lectures/04-transformers.html#three-useful-variants",
-    "href": "lectures/04-transformers.html#three-useful-variants",
-    "title": "4 · Transformers",
-    "section": "Three useful variants",
-    "text": "Three useful variants\n\n\n\nVariant\nWhere used\n\n\n\n\nEncoder-only (BERT)\nClassification, retrieval, embeddings\n\n\nDecoder-only (GPT)\nGeneration\n\n\nEncoder-decoder (T5, BART)\nTranslation, summarisation",
+    "objectID": "lectures/02-mlp-backprop.html#the-training-loop-generalised",
+    "href": "lectures/02-mlp-backprop.html#the-training-loop-generalised",
+    "title": "2 · MLPs and backpropagation",
+    "section": "The training loop, generalised",
+    "text": "The training loop, generalised\nfor epoch in range(num_epochs):\n    for x, y in train_loader:\n        x, y = x.to(device), y.to(device)\n        optimizer.zero_grad()\n        pred = model(x)\n        loss = loss_fn(pred, y)\n        loss.backward()\n        optimizer.step()\nThat’s the whole system. Everything else — mixed precision, gradient clipping, learning-rate schedules, early stopping — is modifications of this loop. See Lecture 5.",
     "crumbs": [
       "Overview",
       "Lectures",
-      "4 · Transformers"
+      "2 · MLPs and backpropagation"
     ]
   },
   {
-    "objectID": "lectures/04-transformers.html#next",
-    "href": "lectures/04-transformers.html#next",
-    "title": "4 · Transformers",
+    "objectID": "lectures/02-mlp-backprop.html#next",
+    "href": "lectures/02-mlp-backprop.html#next",
+    "title": "2 · MLPs and backpropagation",
     "section": "Next",
-    "text": "Next\n→ Lecture 5 · Training in practice",
+    "text": "Next\n→ Lecture 3 · Convolutional networks · or try Lab 1 · First network on MNIST",
     "crumbs": [
       "Overview",
       "Lectures",
-      "4 · Transformers"
+      "2 · MLPs and backpropagation"
     ]
   },
   {
-    "objectID": "resources.html",
-    "href": "resources.html",
-    "title": "Resources",
+    "objectID": "about.html",
+    "href": "about.html",
+    "title": "About this course",
     "section": "",
-    "text": "Goodfellow, Bengio, Courville, Deep Learning. Free PDF: https://www.deeplearningbook.org/. The textbook; 2016 but still the most comprehensive treatment of the math.\nPrince, Understanding Deep Learning (MIT Press, 2023). Free PDF: https://udlbook.github.io/udlbook/. The modern successor — well-organised, up to 2023’s architectures.\nZhang, Lipton, Li, Smola, Dive into Deep Learning. Free + interactive: https://d2l.ai/. Code + text side-by-side.\nHuyen, AI Engineering (O’Reilly, 2024). Practical LLM + deployment focus.",
+    "text": "A graduate / professional course on deep learning, delivered open-access by AIRINA Labs. The applied-track companion to the Machine Learning course — this is where you go next.",
     "crumbs": [
       "Overview",
-      "Resources"
+      "About"
     ]
   },
   {
-    "objectID": "resources.html#canonical-references",
-    "href": "resources.html#canonical-references",
-    "title": "Resources",
+    "objectID": "about.html#scope-and-audience",
+    "href": "about.html#scope-and-audience",
+    "title": "About this course",
     "section": "",
-    "text": "Goodfellow, Bengio, Courville, Deep Learning. Free PDF: https://www.deeplearningbook.org/. The textbook; 2016 but still the most comprehensive treatment of the math.\nPrince, Understanding Deep Learning (MIT Press, 2023). Free PDF: https://udlbook.github.io/udlbook/. The modern successor — well-organised, up to 2023’s architectures.\nZhang, Lipton, Li, Smola, Dive into Deep Learning. Free + interactive: https://d2l.ai/. Code + text side-by-side.\nHuyen, AI Engineering (O’Reilly, 2024). Practical LLM + deployment focus.",
+    "text": "A graduate / professional course on deep learning, delivered open-access by AIRINA Labs. The applied-track companion to the Machine Learning course — this is where you go next.",
     "crumbs": [
       "Overview",
-      "Resources"
+      "About"
     ]
   },
   {
-    "objectID": "resources.html#papers-worth-reading",
-    "href": "resources.html#papers-worth-reading",
-    "title": "Resources",
-    "section": "Papers worth reading",
-    "text": "Papers worth reading\nThe foundational set (pre-transformer): - Rumelhart, Hinton, Williams (1986) — backprop - Krizhevsky, Sutskever, Hinton (2012) — AlexNet, the paper that started the revolution - Simonyan, Zisserman (2014) — VGG, why depth matters - He et al. (2015) — ResNet, skip connections\nThe transformer era: - Vaswani et al. (2017) — Attention is All You Need - Devlin et al. (2018) — BERT - Brown et al. (2020) — GPT-3 and few-shot learning - Dosovitskiy et al. (2020) — ViT (vision transformer)\nScaling and training: - Kaplan et al. (2020) — scaling laws - Hoffmann et al. (2022) — Chinchilla scaling - You et al. (2019) — LAMB - Loshchilov, Hutter (2017) — AdamW",
+    "objectID": "about.html#prerequisites",
+    "href": "about.html#prerequisites",
+    "title": "About this course",
+    "section": "Prerequisites",
+    "text": "Prerequisites\n\n\n\nTopic\nLevel needed\n\n\n\n\nClassical ML\nSee our ML course\n\n\nLinear algebra\nMatrix multiply, chain rule in matrix form\n\n\nMultivariable calculus\nGradients, Jacobians\n\n\nProbability\nBasic — some Bayesian work in later labs\n\n\nPython\nPyTorch-ready — comfortable with numpy, OOP, context managers",
     "crumbs": [
       "Overview",
-      "Resources"
+      "About"
     ]
   },
   {
-    "objectID": "resources.html#pytorch-ecosystem",
-    "href": "resources.html#pytorch-ecosystem",
-    "title": "Resources",
-    "section": "PyTorch ecosystem",
-    "text": "PyTorch ecosystem\n\n\n\nPackage\nRole\n\n\n\n\ntorch\nCore — autograd, tensors, nn\n\n\ntorchvision\nImage datasets, pretrained CNN/ViT, transforms\n\n\ntransformers (Hugging Face)\nPretrained language models, pipelines\n\n\npytorch-lightning\nTraining loop + distributed + mixed precision\n\n\naccelerate\nLightweight alternative to Lightning\n\n\nwandb / mlflow\nExperiment tracking (see MLOps course)\n\n\ntimm\nPretrained vision models, better than torchvision\n\n\neinops\nReadable tensor reshaping",
+    "objectID": "about.html#software",
+    "href": "about.html#software",
+    "title": "About this course",
+    "section": "Software",
+    "text": "Software\n# CPU-only setup is enough for the first two labs\npip install torch torchvision matplotlib tqdm\n# GPU setup (if you have an NVIDIA GPU):\n# See https://pytorch.org/get-started/locally/ for the current CUDA-matched install command\nA pinned requirements.txt ships when labs stabilise.",
     "crumbs": [
       "Overview",
-      "Resources"
+      "About"
     ]
   },
   {
-    "objectID": "resources.html#compute",
-    "href": "resources.html#compute",
-    "title": "Resources",
-    "section": "Compute",
-    "text": "Compute\n\nLocal CPU: fine for MNIST, slow for anything else.\nLocal GPU: a used RTX 3060 or 3090 goes a long way for teaching and small research.\nColab: free T4 GPUs, limited runtime.\nKaggle: free P100/T4, 30 hours/week.\nPaid: Lambda Labs, RunPod, Vast.ai, or the big three clouds.",
+    "objectID": "about.html#why-pytorch",
+    "href": "about.html#why-pytorch",
+    "title": "About this course",
+    "section": "Why PyTorch",
+    "text": "Why PyTorch\nWe use PyTorch (not Keras or JAX) because:\n\nIt is currently the standard in research, meaning the papers you want to reproduce ship PyTorch code.\nThe imperative “define-by-run” style maps cleanly to the math — the code looks like the gradient graph.\nNative integration with the Hugging Face / transformers / lightning / accelerate ecosystem is strongest here.\n\nJAX is a defensible alternative for research code; Keras is defensible for teaching. We pick PyTorch.",
     "crumbs": [
       "Overview",
-      "Resources"
+      "About"
     ]
   },
   {
-    "objectID": "resources.html#related-airina-courses",
-    "href": "resources.html#related-airina-courses",
-    "title": "Resources",
-    "section": "Related AIRINA courses",
-    "text": "Related AIRINA courses\n\nMachine Learning — the prerequisite\nMLOps — how to ship DL models\nLinear Algebra with Julia — the math under backprop\nNumerical Analysis with Python — optimiser math\nTDA — topological features on activations, an active research direction",
+    "objectID": "about.html#licence",
+    "href": "about.html#licence",
+    "title": "About this course",
+    "section": "Licence",
+    "text": "Licence\n\nContent: CC BY 4.0\nCode: MIT",
     "crumbs": [
       "Overview",
-      "Resources"
+      "About"
     ]
   },
   {
-    "objectID": "resources.html#datasets-for-practice",
-    "href": "resources.html#datasets-for-practice",
-    "title": "Resources",
-    "section": "Datasets for practice",
-    "text": "Datasets for practice\n\nMNIST / FashionMNIST — toy, for pedagogy\nCIFAR-10 / CIFAR-100 — real for small models\nImageNet — large-scale pretraining ground truth\nGLUE / SuperGLUE — NLP benchmarks\nThe Pile / C4 — large-scale text corpora for pretraining",
+    "objectID": "about.html#citation",
+    "href": "about.html#citation",
+    "title": "About this course",
+    "section": "Citation",
+    "text": "Citation\n@misc{airina2026dl,\n  title        = {Deep Learning},\n  author       = {{AIRINA Labs}},\n  year         = {2026},\n  howpublished = {\\url{https://airina-labs.github.io/deep-learning/}}\n}",
     "crumbs": [
       "Overview",
-      "Resources"
+      "About"
     ]
   },
   {
-    "objectID": "resources.html#suggested-exercise-sequence",
-    "href": "resources.html#suggested-exercise-sequence",
-    "title": "Resources",
-    "section": "Suggested exercise sequence",
-    "text": "Suggested exercise sequence\n\nReproduce Lab 1 on FashionMNIST. Does the CNN gap over MLP widen? (Yes — richer textures benefit more from convolutional inductive bias.)\nModify the CNN to add BatchNorm after each Conv2d. Compare convergence speed.\nFine-tune a pretrained ResNet18 on CIFAR-10. Compare to training from scratch.\nTrain a small transformer encoder on IMDB sentiment classification. Benchmark against a bag-of-words logistic regression (from the ML course).",
+    "objectID": "about.html#related",
+    "href": "about.html#related",
+    "title": "About this course",
+    "section": "Related",
+    "text": "Related\n\nSix sister sites: Machine Learning · MLOps · TDA · Linear Algebra with Julia · Numerical Analysis with Python\nFull catalogue\nDeep Learning PDF notes (FR + EN)",
     "crumbs": [
       "Overview",
-      "Resources"
+      "About"
     ]
   },
   {
