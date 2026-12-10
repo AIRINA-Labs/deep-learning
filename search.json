@@ -24,7 +24,7 @@
     "href": "index.html#how-to-use-this-site",
     "title": "Deep Learning",
     "section": "How to use this site",
-    "text": "How to use this site\n\nLectures cover architectures, math, and what each component buys you.\nLabs are PyTorch notebooks. Code shown statically in the scaffold (execute.eval: false); enable execution locally when you have a GPU or want to run on CPU.\nResources collects canonical references, PyTorch docs, and the model zoo of each major architecture family.",
+    "text": "How to use this site\n\n\n1\n\nLectures\n\n\nMathematical content with figures, proofs, and small illustrative computations.\n\n\n\n2\n\nLabs\n\n\nRunnable notebooks you can re-use on your own data.\n\n\n\n3\n\nExercises\n\n\nTwelve problems with solutions — click Random exercise for a shuffled draw.",
     "crumbs": [
       "Overview"
     ]
