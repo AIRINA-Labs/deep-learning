@@ -34,10 +34,11 @@ Three architectures get full treatment: **fully-connected networks** (the univer
 
 ## How to use this site
 
-- **Lectures** cover architectures, math, and what each component buys you.
-- **Labs** are PyTorch notebooks. Code shown statically in the scaffold (`execute.eval: false`); enable execution locally when you have a GPU or want to run on CPU.
-- **Resources** collects canonical references, PyTorch docs, and the model zoo of each major architecture family.
-
+::: {.step-cards}
+<div class="step-card"><span class="step-num">1</span><h3>Lectures</h3><p>Mathematical content with figures, proofs, and small illustrative computations.</p></div>
+<div class="step-card"><span class="step-num">2</span><h3>Labs</h3><p>Runnable notebooks you can re-use on your own data.</p></div>
+<div class="step-card"><span class="step-num">3</span><h3>Exercises</h3><p>Twelve problems with solutions — click <em>Random exercise</em> for a shuffled draw.</p></div>
+:::
 ## Lectures
 
 ::: {#lectures-list}
