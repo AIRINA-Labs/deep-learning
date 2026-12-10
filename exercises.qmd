@@ -1,0 +1,311 @@
+---
+title: "Exercises"
+subtitle: "A 12-item bank across the 5 lectures and the first-net lab. Click *Random exercise* to draw one."
+author: "AIRINA Labs"
+date: last-modified
+---
+
+The exercises are graded **easy** / **medium** / **hard** and tagged by lecture. Solutions sit behind an expandable *Show solution* fold — try to write yours down first. Items marked **open** have no single correct answer; a satisfactory response is graded on the quality of the argument, not a numeric match.
+
+::: {.exercise-controls}
+<button id="exercise-shuffle" class="btn btn-primary">🎲 Random exercise</button>
+<button id="exercise-show-all" class="btn btn-outline-secondary">Show all</button>
+<span id="exercise-count"></span>
+:::
+
+## The bank
+
+::: {.exercise-card}
+
+**Exercise 01** · *Lecture 1 — ML to DL · medium · reasoning*
+
+Name three capabilities deep networks have that classical ML with hand-engineered features typically lacks. For each, give one reason it emerges from depth / scale.
+
+<details>
+<summary>Show solution</summary>
+
+1. **Hierarchical feature learning.** Classical ML forces the researcher to engineer features; depth lets the network learn low-level features (edges, phonemes), mid-level features (parts, syllables), and high-level features (objects, words) *jointly from the data*. Emerges because each layer composes the previous — a $k$-layer network can represent functions no $(k-1)$-layer network can, under standard non-linearity assumptions.
+2. **Transfer and representation reuse.** Features learned on large unlabeled corpora transfer to downstream tasks (ImageNet → medical imaging; LM pretraining → every NLP task). Emerges because large models with sufficient data converge on general representations rather than task-specific ones.
+3. **End-to-end differentiability.** Loss on the final output back-propagates through every layer — no need to decompose the pipeline into independently-optimised stages. Emerges because all operations are differentiable; the network optimizes global objective rather than a chain of surrogates.
+
+**What deep learning doesn't give you free.** Interpretability, data efficiency, uncertainty estimates, robustness to distribution shift. Classical ML with careful features still wins when (a) data is small, (b) interpretability matters, (c) you need calibrated probabilities. The frontier isn't "DL replaces everything" — it's "DL extends the frontier on problems with scale and complexity."
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 02** · *Lecture 2 — MLP and backprop · medium · derivation*
+
+Consider a two-layer MLP $\hat y = W_2 \sigma(W_1 x + b_1) + b_2$ with sigmoid activation $\sigma$, scalar output, and MSE loss $L = \tfrac{1}{2}(\hat y - y)^2$. Derive $\partial L / \partial W_1$.
+
+<details>
+<summary>Show solution</summary>
+
+Let $h = W_1 x + b_1$, $a = \sigma(h)$, $\hat y = W_2 a + b_2$. Chain rule from the output back:
+$$
+\frac{\partial L}{\partial \hat y} = \hat y - y.
+$$
+$$
+\frac{\partial L}{\partial a} = \frac{\partial L}{\partial \hat y} \cdot \frac{\partial \hat y}{\partial a} = (\hat y - y) W_2^\top.
+$$
+$$
+\frac{\partial L}{\partial h} = \frac{\partial L}{\partial a} \cdot \sigma'(h) = (\hat y - y) W_2^\top \odot \sigma(h)(1 - \sigma(h)),
+$$
+using $\sigma'(h) = \sigma(h)(1 - \sigma(h))$. Finally:
+$$
+\boxed{\frac{\partial L}{\partial W_1} = \frac{\partial L}{\partial h} \cdot x^\top = \left[(\hat y - y) W_2^\top \odot \sigma(h)(1 - \sigma(h))\right] x^\top.}
+$$
+
+**Backprop in one sentence.** Store activations and pre-activations on the forward pass; multiply gradients by Jacobians in reverse order on the backward pass; a Jacobian of a layer is either a weight matrix (linear) or a diagonal of activation derivatives (nonlinearity).
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 03** · *Lecture 2 — MLP and backprop · hard · vanishing gradients*
+
+Explain why deep networks with sigmoid activations historically suffered from vanishing gradients, and name two architectural choices that solved it.
+
+<details>
+<summary>Show solution</summary>
+
+**The problem.** $\sigma(z)(1 - \sigma(z))$ has maximum $0.25$ at $z = 0$ and decays rapidly as $|z|$ grows. In backprop through $L$ layers, the gradient picks up a product of $L$ such derivatives: even in the best case $0.25^L$ — exponential decay in depth. By 10 layers the gradient at the first layer is $\sim 10^{-6}$ times the gradient at the last. Parameters near the input don't move; the network can't train.
+
+**Architectural fixes that worked:**
+1. **ReLU activations** (Nair & Hinton 2010; Krizhevsky et al. 2012). Derivative is $0$ or $1$ — no decay on the "on" branch. Gradients flow undampened through all active paths. Side effect: "dead ReLU" when units get stuck at $0$; mitigated by Leaky ReLU / GELU / Swish.
+2. **Residual connections** (He et al. 2015). $y = F(x) + x$ means the gradient has a path of multiplicative factor exactly $1$ around the nonlinearity. Even if $\partial F / \partial x$ is tiny, the gradient reaches earlier layers via the skip path. This is what makes 100+ layer networks trainable.
+
+**Bonus third:** careful initialisation (He / Xavier) that keeps pre-activations near zero variance so sigmoid / tanh units don't saturate on the first forward pass. By itself insufficient for deep networks, but important for MLPs up to $\sim 20$ layers.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 04** · *Lecture 3 — CNNs · medium · calculation*
+
+For a 2D convolution with input shape $(H, W, C_{\text{in}})$, kernel size $k \times k$, stride $s$, padding $p$, and $C_{\text{out}}$ output channels: compute the output spatial shape and the total parameter count.
+
+<details>
+<summary>Show solution</summary>
+
+**Output spatial dimensions** (assuming same padding convention per side):
+$$
+H_{\text{out}} = \left\lfloor \frac{H + 2p - k}{s} \right\rfloor + 1, \qquad W_{\text{out}} = \left\lfloor \frac{W + 2p - k}{s} \right\rfloor + 1.
+$$
+
+**Parameter count:**
+$$
+(\underbrace{k \cdot k \cdot C_{\text{in}}}_{\text{kernel}} + \underbrace{1}_{\text{bias}}) \cdot C_{\text{out}} = k^2 C_{\text{in}} C_{\text{out}} + C_{\text{out}}.
+$$
+
+Independent of $H, W$ — convolutions share weights across spatial positions. That weight-sharing is what gives CNNs their inductive bias (translation equivariance) and why a 1 M-parameter CNN can process arbitrary-size images that a 1 M-parameter MLP cannot.
+
+**Example.** Input $(224, 224, 3)$, kernel $3\times 3$, stride $1$, padding $1$, $64$ output channels. Output spatial: $(224, 224)$. Parameters: $3^2 \cdot 3 \cdot 64 + 64 = 1792$. A same-shape MLP replacement would need $224^2 \cdot 3 \cdot 64 = 9.6$ M parameters — three orders of magnitude more.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 05** · *Lecture 3 — CNNs · medium · architecture*
+
+In a modern CNN (ResNet / EfficientNet), you have three ways to increase model capacity: deeper, wider, higher resolution. What does each one buy you, and what breaks when you push it too far?
+
+<details>
+<summary>Show solution</summary>
+
+- **Deeper** — more layers. Buys you more compositional capacity: deeper feature hierarchies, longer-range context (via receptive-field growth). Breaks: training stability (vanishing/exploding gradients; residual connections mitigate), optimizer settling in pathological landscapes at extreme depth.
+- **Wider** — more channels per layer. Buys you more parallel feature maps at each layer; often most sample-efficient. Breaks: parameter count grows quadratically (each extra channel pairs with every existing one), activations blow up, memory the first constraint.
+- **Higher resolution** — larger spatial input. Buys you finer spatial detail for tasks that need it (small objects, fine textures). Breaks: compute scales quadratically in resolution; small objects the only thing that gains (large-object classification saturates quickly).
+
+**EfficientNet (Tan & Le 2019)** empirically found the three dimensions should be scaled *jointly* in fixed ratio for the compute-optimal frontier. The precise exponents ($\alpha^\phi, \beta^\phi, \gamma^\phi$ with $\alpha \beta^2 \gamma^2 \approx 2$) are found by grid search on a small reference model, then scaled up.
+
+**Modern practice (2024+).** The three dimensions still matter but attention-based architectures (ViT, Swin) often make resolution less expensive because tokens scale linearly not quadratically on attention. Scaling laws for vision models now mostly talk about *parameters, data, compute* rather than depth/width/resolution separately.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 06** · *Lecture 4 — Transformers · hard · derivation*
+
+Write the formula for scaled dot-product attention, explain the role of the $\sqrt{d_k}$ scaling, and state the per-layer time and memory complexity in sequence length $n$.
+
+<details>
+<summary>Show solution</summary>
+
+Given queries $Q \in \mathbb{R}^{n \times d_k}$, keys $K \in \mathbb{R}^{n \times d_k}$, values $V \in \mathbb{R}^{n \times d_v}$:
+$$
+\operatorname{Attention}(Q, K, V) = \operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right) V.
+$$
+
+**Role of $\sqrt{d_k}$.** Without scaling, entries of $QK^\top$ have variance $O(d_k)$ when $Q, K$ have unit-variance entries. The softmax of large values peaks sharply — gradients at the non-maximum positions vanish, training stalls. Dividing by $\sqrt{d_k}$ keeps the pre-softmax variance $O(1)$; the softmax stays well-behaved and gradients remain informative.
+
+**Complexity.**
+- Time: $QK^\top$ is $n \times n \times d_k$ FLOPs, softmax is $n^2$, final matmul is $n^2 d_v$. Per head: $O(n^2 d)$ where $d = \max(d_k, d_v)$.
+- Memory: the attention matrix is $n \times n$ — $O(n^2)$. This is the "quadratic bottleneck" that long-context work (FlashAttention, linear attention, state-space models) tries to resolve.
+
+With $h$ heads and sequence length $n$: time $O(h n^2 d_k)$, memory $O(h n^2)$. At $n = 10^4$, the attention matrix per head is $10^8$ entries — gigabytes of memory, hours of compute per step on standard hardware without optimisation.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 07** · *Lecture 4 — Transformers · medium · conceptual*
+
+In a decoder-only transformer (GPT-style), causal masking is applied to the attention matrix. What exactly is masked, and why?
+
+<details>
+<summary>Show solution</summary>
+
+**What is masked.** The attention logits above the main diagonal — i.e., for each token position $i$, attention weights $(i, j)$ with $j > i$ are set to $-\infty$ *before* the softmax. After the softmax, those positions get zero attention. Implementation:
+```python
+mask = torch.triu(torch.ones(n, n), diagonal=1).bool()
+scores.masked_fill_(mask, float('-inf'))
+attn_weights = scores.softmax(dim=-1)
+```
+
+**Why.** For *autoregressive* language modeling, the loss at position $i$ is $-\log p(x_i | x_{<i})$. The model must compute the distribution over $x_i$ using only tokens $x_1, \ldots, x_{i-1}$ — not $x_{i+1}, \ldots, x_n$. If attention could peek at future positions, the model would trivially memorise $x_i$ from the input, and the perplexity would be artificially zero. The causal mask enforces the autoregressive property *while still allowing full parallel training* — one forward pass computes the loss for all $n$ positions.
+
+**Contrast.** Encoder-only transformers (BERT) use *no* causal mask — every token attends to every other. They're trained with a different objective (masked language modeling), where the model sees some tokens as `[MASK]` and predicts them from bidirectional context. Encoder-decoder models (T5, original Transformer) have both: encoder self-attention is bidirectional, decoder self-attention is causal, and cross-attention from decoder to encoder is unmasked.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 08** · *Lecture 5 — Training practice · medium · optimizer*
+
+Compare SGD + momentum against Adam on three axes: convergence speed, final test performance, memory cost. When does each win?
+
+<details>
+<summary>Show solution</summary>
+
+| | SGD + momentum | Adam |
+|---|---|---|
+| **Convergence speed (early)** | Slower on complex landscapes; momentum helps | Fast — per-parameter learning rate adapts |
+| **Final test performance** | Often *better* for large models, especially CNNs trained with proper schedule | Often *worse* for large models — Adam's implicit regularisation is weaker |
+| **Memory cost** | 1× parameters (velocity buffer) | 2× parameters (first and second moment buffers) — matters at the frontier (175 B, 405 B) |
+
+**When each wins.**
+- **SGD + momentum + cosine schedule + weight decay**: large vision models (ResNet, EfficientNet) from scratch. Classical best practice; often beats Adam at the final 1-2% of accuracy.
+- **AdamW** (Adam with decoupled weight decay): transformers, large language models, unstable landscapes. The adaptive per-parameter rate stabilises training on highly non-stationary gradients (e.g., token-frequency varies by $10^4$ in LM training).
+- **Lion** (Chen et al. 2023): uses only sign of gradient; 1× memory like SGD but faster convergence than SGD. Competitive on transformers, winning small efficiency gains.
+
+**Practical rule.** Start with AdamW (safer default), lr = $10^{-3}$ for small models, $10^{-4}$ for transformers. If training stabilises and you want to squeeze the last percent out of vision models, re-run with SGD + momentum. For LLMs, don't bother with SGD — AdamW or its memory-efficient variants dominate.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 09** · *Lecture 5 — Training practice · medium · regularization*
+
+Name four distinct regularisation strategies used in modern deep learning and state what each one actually does to the loss landscape or the parameters.
+
+<details>
+<summary>Show solution</summary>
+
+1. **Weight decay** ($\lambda \|w\|^2$ added to loss). Shrinks all weights toward zero; biases the model toward simpler representations. In AdamW, weight decay is *decoupled* from the gradient step (applied directly), which is what gave AdamW its edge over plain Adam.
+2. **Dropout** (randomly zero out activations during training). Stochastic averaging — effectively trains an ensemble of thinned networks. At test time, scaling compensates for the expected zero-mask. Still used in transformers (dropout on attention, on residual outputs), less in modern CNNs.
+3. **Data augmentation** (random crops, flips, colour jitter, mixup, cutout). Doesn't touch weights directly — enlarges the effective training set by generating label-preserving transforms. Equivalent to adding a prior on invariances to the model.
+4. **Early stopping** (stop training when validation loss stops improving). Implicit regularisation via the optimisation path — prevents parameters from drifting too far from initialisation. Works even without explicit L2 because the optimiser naturally takes many small steps; stopping early = small total distance traveled.
+
+**Bonus:** label smoothing (soften one-hot targets to prevent over-confidence), batch normalisation (per-batch statistics implicitly regularise), spectral normalisation (bound Lipschitz constant of each layer), stochastic depth (random layer-drop in residual networks).
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 10** · *Lecture 5 — Training practice · hard · diagnostics*
+
+Your training loss decreases smoothly but validation loss spikes up at some epoch and stays elevated. What are three distinct causes to investigate, and what diagnostic would distinguish them?
+
+<details>
+<summary>Show solution</summary>
+
+1. **Overfitting.** Model started memorising training-set idiosyncrasies. Diagnostic: train loss keeps going down, val loss goes up — the gap widens. Confirm with a small regularisation sweep (higher dropout, more weight decay, less epochs). Fix: regularise more, augment more, or early-stop.
+2. **Distribution shift in the validation set** — perhaps the validation loader pulls from a different file, or your preprocessing uses `fit_transform` instead of `transform` on val data, or batch norm's moving statistics diverged from val statistics. Diagnostic: val loss on a *bootstrap of train data* is still low — then the problem is specifically val, not training-set memorisation. Fix: audit the preprocessing pipeline.
+3. **Instability / exploded activations.** A learning-rate spike, a bad batch, or a numerical issue (NaN in gradients, overflow in mixed-precision) corrupts parameters. Diagnostic: look at parameter norms, activation statistics, and gradient norms over time — a spike in any just before the val loss spike is the smoking gun. Fix: gradient clipping, smaller learning rate near that epoch, or switch from fp16 to bf16 / fp32.
+
+**Bonus cause.** Batch norm in training mode on val (if you accidentally kept `model.train()` during evaluation). Val uses current batch statistics not accumulated statistics → predictions jitter with batch content. Diagnostic: val loss varies with val batch size.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 11** · *Lecture 5 — Training practice · easy · scheduling*
+
+What's the role of a learning-rate schedule? Name three common schedules and when you'd use each.
+
+<details>
+<summary>Show solution</summary>
+
+**Role.** A fixed learning rate is a compromise: too high → oscillates near the minimum; too low → crawls. A schedule changes $\eta$ over time: high enough to make progress early, small enough to fine-tune at the end.
+
+1. **Step decay.** Multiply $\eta$ by $\gamma < 1$ every $k$ epochs (e.g., $\gamma = 0.1$ at epochs 30, 60, 90). Classical CNN training. Easy to tune but needs hand-chosen milestones.
+2. **Cosine decay** (with optional warmup). $\eta_t = \eta_{\min} + \tfrac{1}{2}(\eta_{\max} - \eta_{\min})(1 + \cos(\pi t / T))$. Smooth, no milestones to pick, state-of-the-art default for large transformer training.
+3. **One-cycle policy** (Smith 2018). Learning rate climbs from low to high over the first half of training, then decays — mirrors momentum (high when lr is low, low when lr is high). Effective for small-batch regime; converges in surprisingly few epochs when tuned.
+
+**Warmup.** For large models and large batches, add a linear warmup period (first $\sim 10\%$ of training, lr rises from $0$ to $\eta_{\max}$) before the main schedule. Keeps the optimizer away from early catastrophic steps when parameters haven't found a good basin yet. LLM training typically uses: linear warmup $\to$ cosine decay to $10\%$ of peak lr.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 12** · *Lab 1 — First network · medium · debugging*
+
+Your first network's training loss is stuck at the initial value and doesn't decrease across epochs. List four distinct root causes to investigate, with a diagnostic for each.
+
+<details>
+<summary>Show solution</summary>
+
+1. **Learning rate too small.** Diagnostic: multiply lr by $10$ — if loss moves, that was it. Rerun lr-range test (Smith 2017) to find the max stable lr.
+2. **Learning rate too large → divergence to NaN.** Diagnostic: inspect loss / gradient norms per step. If loss is inf or NaN early, divide lr by $10$ or add gradient clipping.
+3. **Model output doesn't depend on input.** Bug in architecture (e.g., forward pass returns a constant, forgot to `.view()` properly, weights initialised to zero, all-dead ReLUs). Diagnostic: feed a batch of different inputs — are the outputs different? If identical, the forward pass is broken. Check every layer's output shape / variance.
+4. **Loss function wrong.** Common: MSE on classification, cross-entropy on regression, sign error, labels in wrong format (one-hot vs integer), reduction wrong (`sum` vs `mean` with mis-scaled lr). Diagnostic: compute loss by hand for a tiny batch; verify it matches the framework's output.
+
+**Bonus common bug.** Forgot to reset gradients (`optimizer.zero_grad()`) — gradients accumulate across batches, step size becomes $N$× bigger than intended; loss diverges silently to NaN.
+
+**Debugging methodology.** Reduce to the smallest reproducing example (one layer, one sample, one step); verify the forward pass produces expected output; verify the backward pass computes expected gradient; verify the optimizer step produces expected parameter change. 90% of "doesn't train" bugs surface at one of those four stages.
+
+</details>
+:::
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const cards = Array.from(document.querySelectorAll('.exercise-card'));
+  const shuffleBtn = document.getElementById('exercise-shuffle');
+  const showAllBtn = document.getElementById('exercise-show-all');
+  const counter = document.getElementById('exercise-count');
+  let lastIdx = -1;
+
+  function showAll() {
+    cards.forEach(c => c.style.display = '');
+    counter.textContent = `Showing all ${cards.length}`;
+  }
+  function showRandom() {
+    if (cards.length === 0) return;
+    let idx;
+    do { idx = Math.floor(Math.random() * cards.length); }
+    while (cards.length > 1 && idx === lastIdx);
+    lastIdx = idx;
+    cards.forEach((c, i) => c.style.display = (i === idx) ? '' : 'none');
+    counter.textContent = `Exercise ${idx + 1} of ${cards.length}`;
+    cards[idx].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  shuffleBtn.addEventListener('click', showRandom);
+  showAllBtn.addEventListener('click', showAll);
+  showAll();
+});
+</script>
+
+Return to the [course home](index.qmd).

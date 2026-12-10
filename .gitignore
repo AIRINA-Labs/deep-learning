@@ -13,3 +13,5 @@ Thumbs.db
 data/
 runs/
 *.pt
+
+**/*.quarto_ipynb

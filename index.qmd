@@ -60,3 +60,15 @@ Natural follow-ups:
 
 - [**MLOps**](https://airina-labs.github.io/mlops/) — training a model is step 4 of 7; MLOps covers the rest
 - [**TDA**](https://airina-labs.github.io/tda/) — topological features on deep-learning activations are an active research direction
+
+## Take this course home
+
+::: {.download-panel}
+
+**Repository.** <https://github.com/AIRINA-Labs/deep-learning> — source for every lecture, lab, and figure. Licensed CC BY 4.0; remix freely with attribution.
+
+**Full archive (.zip).** [`deep-learning-main.zip`](https://github.com/AIRINA-Labs/deep-learning/archive/refs/heads/main.zip) — the complete course tree as a snapshot; read offline or fork locally.
+
+**Fix a bug / suggest a change.** Open an [issue](https://github.com/AIRINA-Labs/deep-learning/issues/new), or click *Edit this page* in the top-right of any lecture to send a pull request.
+
+:::
