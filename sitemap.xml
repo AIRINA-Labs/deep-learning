@@ -2,42 +2,42 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://airina-labs.github.io/deep-learning/index.html</loc>
-    <lastmod>2026-12-11T02:37:56.431Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/deep-learning/labs/01-first-net.html</loc>
-    <lastmod>2026-12-11T02:37:56.431Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/deep-learning/resources.html</loc>
-    <lastmod>2026-12-11T02:37:56.432Z</lastmod>
+    <lastmod>2026-12-11T02:54:53.327Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/deep-learning/lectures/04-transformers.html</loc>
-    <lastmod>2026-12-11T02:37:56.432Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/deep-learning/lectures/05-training-practice.html</loc>
-    <lastmod>2026-12-11T02:37:56.432Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/deep-learning/lectures/01-ml-to-dl.html</loc>
-    <lastmod>2026-12-11T02:37:56.431Z</lastmod>
+    <lastmod>2026-12-11T02:54:53.328Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/deep-learning/lectures/03-cnn.html</loc>
-    <lastmod>2026-12-11T02:37:56.432Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/deep-learning/lectures/02-mlp-backprop.html</loc>
-    <lastmod>2026-12-11T02:37:56.432Z</lastmod>
+    <lastmod>2026-12-11T02:54:53.328Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/deep-learning/about.html</loc>
-    <lastmod>2026-12-11T02:37:56.431Z</lastmod>
+    <lastmod>2026-12-11T02:54:53.327Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/deep-learning/labs/01-first-net.html</loc>
+    <lastmod>2026-12-11T02:54:53.327Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/deep-learning/resources.html</loc>
+    <lastmod>2026-12-11T02:54:53.328Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/deep-learning/exercises.html</loc>
-    <lastmod>2026-12-11T02:37:56.431Z</lastmod>
+    <lastmod>2026-12-11T02:54:53.327Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/deep-learning/lectures/05-training-practice.html</loc>
+    <lastmod>2026-12-11T02:54:53.328Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/deep-learning/lectures/01-ml-to-dl.html</loc>
+    <lastmod>2026-12-11T02:54:53.327Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/deep-learning/lectures/02-mlp-backprop.html</loc>
+    <lastmod>2026-12-11T02:54:53.328Z</lastmod>
   </url>
 </urlset>
