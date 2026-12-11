@@ -34,7 +34,7 @@
     "href": "index.html#lectures",
     "title": "Deep Learning",
     "section": "Lectures",
-    "text": "Lectures\n\n\n\n\n\n\nTitle\n\n\n\nSubtitle\n\n\n\n\n\n\n\n\n1 · From ML to DL\n\n\nWhat changes when the model is deep\n\n\n\n\n\n\n2 · MLPs and backpropagation\n\n\nThe universal approximator and how to train it\n\n\n\n\n\n\n3 · Convolutional networks\n\n\nThe right inductive bias for grid-structured data\n\n\n\n\n\n\n4 · Transformers\n\n\nAttention, and why it ate the field\n\n\n\n\n\n\n5 · Training in practice\n\n\nOptimizers, scheduling, regularisation, mixed precision — what tutorials skip\n\n\n\n\n\n\nNo matching items",
+    "text": "Lectures\n\n\n\n\n\n\nTitle\n\n\n\nSubtitle\n\n\n\n\n\n\n\n\n1 · From ML to DL\n\n\nWhat changes when the model is deep\n\n\n\n\n\n\n2 · MLPs and backpropagation\n\n\nThe universal approximator and how to train it\n\n\n\n\n\n\n3 · Convolutional networks\n\n\nThe right inductive bias for grid-structured data\n\n\n\n\n\n\n4 · Transformers\n\n\nAttention, positional encoding, and why it ate the field\n\n\n\n\n\n\n5 · Training in practice\n\n\nOptimizers, schedules, regularisation, mixed precision — what tutorials skip\n\n\n\n\n\n\nNo matching items",
     "crumbs": [
       "Overview"
     ]
@@ -294,7 +294,7 @@
     "href": "lectures/04-transformers.html",
     "title": "4 · Transformers",
     "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — figures and full attention derivation to follow.",
+    "text": "By the end of this page you’ll be able to:\n\nDerive scaled dot-product attention, explain the 1/\\sqrt{d_k} scaling from the variance of a random dot product, and state the O(n^2 d) complexity.\nBuild a multi-head attention block and a transformer encoder layer from the PyTorch nn.MultiheadAttention primitive.\nCompare the four main positional encoding schemes — sinusoidal, learned absolute, rotary (RoPE), ALiBi — and say when each is used.\nDistinguish encoder-only (BERT-family), decoder-only (GPT-family), and encoder-decoder (T5/BART-family) architectures by their mask structure and training objective.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -302,11 +302,47 @@
     ]
   },
   {
-    "objectID": "lectures/04-transformers.html#attention-in-one-line",
-    "href": "lectures/04-transformers.html#attention-in-one-line",
+    "objectID": "lectures/04-transformers.html#what-youll-get-from-this-lecture",
+    "href": "lectures/04-transformers.html#what-youll-get-from-this-lecture",
     "title": "4 · Transformers",
-    "section": "Attention in one line",
-    "text": "Attention in one line\nGiven a sequence of vectors x_1, \\ldots, x_n (each \\in \\mathbb{R}^d), self-attention computes new vectors y_1, \\ldots, y_n where each y_i is a weighted sum of all x_j, with weights learned to depend on the pair (x_i, x_j).\nFormally, project X \\in \\mathbb{R}^{n \\times d} into queries, keys, values: \nQ = X W_Q, \\quad K = X W_K, \\quad V = X W_V,\n then compute \n\\mathrm{Attention}(Q, K, V) = \\mathrm{softmax}\\!\\left(\\frac{QK^T}{\\sqrt{d_k}}\\right) V.\n\nThree things to notice:\n\nNo sequential dependency. Every position attends to every other position in parallel. No recurrence; GPUs love this.\nPermutation-invariant (almost). Without positional encodings, attention doesn’t know which token came first. That’s why transformers need them.\nQuadratic in sequence length. Computing QK^T is O(n^2 d). This is why long-context transformers are an active research area.",
+    "section": "",
+    "text": "By the end of this page you’ll be able to:\n\nDerive scaled dot-product attention, explain the 1/\\sqrt{d_k} scaling from the variance of a random dot product, and state the O(n^2 d) complexity.\nBuild a multi-head attention block and a transformer encoder layer from the PyTorch nn.MultiheadAttention primitive.\nCompare the four main positional encoding schemes — sinusoidal, learned absolute, rotary (RoPE), ALiBi — and say when each is used.\nDistinguish encoder-only (BERT-family), decoder-only (GPT-family), and encoder-decoder (T5/BART-family) architectures by their mask structure and training objective.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Transformers"
+    ]
+  },
+  {
+    "objectID": "lectures/04-transformers.html#scaled-dot-product-attention",
+    "href": "lectures/04-transformers.html#scaled-dot-product-attention",
+    "title": "4 · Transformers",
+    "section": "Scaled dot-product attention",
+    "text": "Scaled dot-product attention\nA sequence of n token embeddings is a matrix X \\in \\mathbb{R}^{n \\times d}. Three learnable linear maps produce queries, keys, and values:\n\nQ = X W_Q, \\qquad K = X W_K, \\qquad V = X W_V,\n\nwith W_Q, W_K \\in \\mathbb{R}^{d \\times d_k} and W_V \\in \\mathbb{R}^{d \\times d_v}. Scaled dot-product attention outputs\n\n\\text{Attn}(Q, K, V) = \\text{softmax}\\!\\left( \\frac{Q K^\\top}{\\sqrt{d_k}} \\right) V \\in \\mathbb{R}^{n \\times d_v},\n\nwhere the softmax is applied row-wise. Concretely, row i of the output is a convex combination of the rows of V:\n\n\\text{Attn}_i = \\sum_{j=1}^{n} \\alpha_{ij} V_j, \\qquad \\alpha_{ij} = \\frac{\\exp\\!\\big( Q_i \\cdot K_j / \\sqrt{d_k} \\big)}{\\sum_{j'=1}^{n} \\exp\\!\\big( Q_i \\cdot K_{j'} / \\sqrt{d_k} \\big)}.\n\nToken i “queries” every other token, matches against each token’s “key” to produce an attention weight, and returns a weighted average of the “values.”\nWhy \\sqrt{d_k}? Assume Q_i and K_j are approximately independent with zero-mean, unit-variance components. Then\n\n\\mathbb{E}[Q_i \\cdot K_j] = 0, \\qquad \\text{Var}(Q_i \\cdot K_j) = d_k,\n\nso Q_i \\cdot K_j has standard deviation \\sqrt{d_k}. Without rescaling, the softmax logits grow with \\sqrt{d_k} and the softmax saturates — one \\alpha_{ij} converges to 1, the rest to 0, and gradients vanish. Dividing by \\sqrt{d_k} keeps the logit variance at order one regardless of head width. This is the Vaswani et al. (2017) explanation; it is also exactly correct in the Gaussian ansatz.\nSoftmax gradient — for context. Let \\ell_i = Q_i K^\\top / \\sqrt{d_k} \\in \\mathbb{R}^n be the logits and \\alpha_i = \\text{softmax}(\\ell_i). Then\n\n\\frac{\\partial \\alpha_{ij}}{\\partial \\ell_{ik}} = \\alpha_{ij} (\\delta_{jk} - \\alpha_{ik}),\n\nso the Jacobian of softmax is \\text{diag}(\\alpha_i) - \\alpha_i \\alpha_i^\\top. When the distribution is peaked, this Jacobian is nearly rank-one and gradients collapse; the \\sqrt{d_k} rescaling keeps \\alpha_i away from one-hot and preserves the signal.\nComplexity. Q K^\\top is an n \\times n matrix — O(n^2 d_k) time and O(n^2) memory in the attention weights. Multiplying by V adds another O(n^2 d_v). For long sequences this quadratic cost is the bottleneck that spawned the “efficient transformer” literature (Linformer, Performer, Longformer, FlashAttention). FlashAttention (Dao et al., 2022, NeurIPS arXiv:2205.14135) does not change the asymptotic complexity but reorders the computation to avoid materialising the n \\times n attention matrix in high-bandwidth memory, and is now the standard kernel in every serious transformer implementation.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Transformers"
+    ]
+  },
+  {
+    "objectID": "lectures/04-transformers.html#multi-head-attention",
+    "href": "lectures/04-transformers.html#multi-head-attention",
+    "title": "4 · Transformers",
+    "section": "Multi-head attention",
+    "text": "Multi-head attention\nOne head attends with one set of (W_Q, W_K, W_V); multi-head attention runs h attention operations in parallel with different projections and concatenates:\n\n\\text{MHA}(X) = \\big[ \\text{head}_1, \\ldots, \\text{head}_h \\big] W_O, \\qquad \\text{head}_i = \\text{Attn}(X W_Q^{(i)}, X W_K^{(i)}, X W_V^{(i)}).\n\nTypically d_k = d_v = d / h, so the per-head width shrinks as the head count grows; the total parameter count of the attention sub-layer is 4 d^2 regardless of h (four matrices of shape d \\times d). Different heads empirically learn different relations — syntactic dependencies, coreference, positional offsets — though “each head is a named relation” is an oversimplification; later work (Michel et al., 2019, NeurIPS arXiv:1905.10650) showed most heads can be pruned with small loss, which is itself evidence that head specialisation is softer than early interpretability work suggested.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Transformers"
+    ]
+  },
+  {
+    "objectID": "lectures/04-transformers.html#masking-causal-vs-bidirectional",
+    "href": "lectures/04-transformers.html#masking-causal-vs-bidirectional",
+    "title": "4 · Transformers",
+    "section": "Masking: causal vs bidirectional",
+    "text": "Masking: causal vs bidirectional\nThe attention computation above is bidirectional — every token sees every other. For autoregressive language modelling, each token must see only the past. A causal mask sets\n\nM_{ij} = \\begin{cases} 0 & j \\le i \\\\ -\\infty & j &gt; i \\end{cases}\n\nand adds M to the logits before softmax. Entries with -\\infty become zero after softmax, so position i attends only to positions \\le i. Encoder-only architectures (BERT) use no causal mask; decoder-only architectures (GPT) use it everywhere; encoder-decoder architectures (T5) use no mask in the encoder and a causal mask in the decoder self-attention, plus an un-masked cross-attention from decoder to encoder.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -318,7 +354,7 @@
     "href": "lectures/04-transformers.html#the-transformer-block",
     "title": "4 · Transformers",
     "section": "The transformer block",
-    "text": "The transformer block\nclass TransformerBlock(nn.Module):\n    def __init__(self, d, n_heads, ff_dim, dropout=0.1):\n        super().__init__()\n        self.attn = nn.MultiheadAttention(d, n_heads, dropout=dropout, batch_first=True)\n        self.ff = nn.Sequential(\n            nn.Linear(d, ff_dim), nn.GELU(), nn.Linear(ff_dim, d),\n        )\n        self.norm1 = nn.LayerNorm(d)\n        self.norm2 = nn.LayerNorm(d)\n        self.dropout = nn.Dropout(dropout)\n\n    def forward(self, x, mask=None):\n        a, _ = self.attn(self.norm1(x), self.norm1(x), self.norm1(x), attn_mask=mask)\n        x = x + self.dropout(a)\n        x = x + self.dropout(self.ff(self.norm2(x)))\n        return x\nThree features matter:\n\nMulti-head attention — run attention in parallel with h different projections. Different heads learn different relationships.\nPre-norm vs post-norm — the LayerNorm goes before the sub-layer in modern implementations. Trains deeper networks more stably.\nResidual connections — x = x + sublayer(x). Same idea as ResNet.",
+    "text": "The transformer block\nThe Vaswani et al. (2017, NeurIPS arXiv:1706.03762) transformer block stacks multi-head attention, a position-wise feed-forward network, two residual connections, and two layer norms. The modern (post-GPT-2, Radford et al., 2019) convention places the layer norm before each sub-layer — “pre-norm” — which trains deeper stacks more stably (Xiong et al., 2020, ICML arXiv:2002.04745):\n\nz = x + \\text{MHA}(\\text{LN}(x)), \\qquad y = z + \\text{FFN}(\\text{LN}(z)),\n\nwith\n\n\\text{FFN}(u) = \\phi(u W_1 + b_1) W_2 + b_2, \\qquad W_1 \\in \\mathbb{R}^{d \\times d_\\text{ff}}, \\ W_2 \\in \\mathbb{R}^{d_\\text{ff} \\times d},\n\nand \\phi a pointwise nonlinearity (ReLU in the original paper, GELU in BERT, SwiGLU in LLaMA-era models). The standard choice is d_\\text{ff} = 4 d, so the FFN contains the bulk of the parameters.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -326,11 +362,11 @@
     ]
   },
   {
-    "objectID": "lectures/04-transformers.html#why-transformers-ate-the-field",
-    "href": "lectures/04-transformers.html#why-transformers-ate-the-field",
+    "objectID": "lectures/04-transformers.html#positional-encoding",
+    "href": "lectures/04-transformers.html#positional-encoding",
     "title": "4 · Transformers",
-    "section": "Why transformers ate the field",
-    "text": "Why transformers ate the field\n\nScales with compute. Doubling parameters and data has given predictable improvements for ~5 years (scaling laws).\nTransfers across tasks. One pretrained backbone, many downstream tasks.\nUnified interface. Vision, language, audio, protein sequences, time series — all tokenise cleanly.\n\nThe current state of play (as of 2026): transformers dominate language, are competitive in vision (ViT, DiT), and are strong in time-series forecasting (Chronos, PatchTST). CNNs still win when you need parameter efficiency on small datasets.",
+    "section": "Positional encoding",
+    "text": "Positional encoding\nAttention is permutation-equivariant: shuffle the rows of X and the output rows shuffle the same way. To encode token order, add or multiply in positional information. Four variants that matter.\nSinusoidal (Vaswani et al., 2017). Add a deterministic matrix P \\in \\mathbb{R}^{n \\times d} to X with\n\nP_{\\text{pos}, 2i} = \\sin\\!\\left( \\frac{\\text{pos}}{10000^{2i / d}} \\right), \\qquad P_{\\text{pos}, 2i+1} = \\cos\\!\\left( \\frac{\\text{pos}}{10000^{2i / d}} \\right).\n\nDifferent dimensions oscillate at geometrically spaced frequencies, so relative-position arithmetic appears naturally: P_\\text{pos+k} is a linear function of P_\\text{pos} (a rotation in each 2D frequency plane). Extrapolates — in principle — to sequence lengths longer than training saw, though in practice it does not extrapolate well past the training range.\nLearned absolute. Replace P with a learned embedding table indexed by position. Used in BERT and GPT-2. Fine within training range; does not extrapolate at all (there is no embedding for position n+1).\nRotary position embedding (RoPE) (Su et al., 2021, arXiv:2104.09864). Rather than add positions, rotate Q and K by a position-dependent angle in each 2D subspace before computing Q K^\\top. The resulting inner product depends only on the relative offset i - j:\n\n\\langle R_i Q_i, \\, R_j K_j \\rangle = \\langle Q_i, R_{j-i} K_j \\rangle.\n\nRoPE is the de facto standard in modern open-weight LLMs (LLaMA, Mistral, Qwen) and admits reasonable length extrapolation via scaling tricks (NTK-aware RoPE, YaRN; Peng et al., 2023, arXiv:2309.00071).\nALiBi (Press et al., 2022, ICLR arXiv:2108.12409). Skip positional embeddings entirely. Add a linear bias to the attention logits: position i attending to position j receives a logit penalty -m \\cdot |i - j| with a head-specific slope m. Simpler than RoPE, extrapolates further than sinusoidal, and avoids modifying Q and K. Used in BLOOM; less common in the current frontier.\nA practical summary: RoPE for modern decoder-only LLMs, ALiBi if you want extrapolation on a budget, sinusoidal for classical encoder-decoder models, and learned absolute if your sequence length is fixed.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -338,11 +374,47 @@
     ]
   },
   {
-    "objectID": "lectures/04-transformers.html#three-useful-variants",
-    "href": "lectures/04-transformers.html#three-useful-variants",
+    "objectID": "lectures/04-transformers.html#the-three-architecture-families",
+    "href": "lectures/04-transformers.html#the-three-architecture-families",
     "title": "4 · Transformers",
-    "section": "Three useful variants",
-    "text": "Three useful variants\n\n\n\nVariant\nWhere used\n\n\n\n\nEncoder-only (BERT)\nClassification, retrieval, embeddings\n\n\nDecoder-only (GPT)\nGeneration\n\n\nEncoder-decoder (T5, BART)\nTranslation, summarisation",
+    "section": "The three architecture families",
+    "text": "The three architecture families\nThe original Vaswani et al. paper proposed an encoder-decoder, but the field forked.\nEncoder-only (BERT; Devlin et al., 2019, NAACL arXiv:1810.04805). Bidirectional self-attention, trained with masked language modelling: replace 15% of tokens with [MASK] and predict them from both-sides context. Produces contextual embeddings; the backbone of choice for classification, retrieval, and entity extraction. Fine-tune by adding a task head.\nDecoder-only (GPT; Radford et al., 2018; 2019, “Language models are unsupervised multitask learners”). Causal self-attention everywhere, trained with next-token prediction. The dominant paradigm for generative LLMs in 2026 — GPT-4, Claude, Gemini, LLaMA, Qwen all share this template. The causal mask is the entire structural difference from BERT; the training objective does the rest.\nEncoder-decoder (T5; Raffel et al., 2020, JMLR arXiv:1910.10683 — and BART; Lewis et al., 2020, ACL arXiv:1910.13461). Bidirectional encoder processes the input; causal decoder generates the output; cross-attention from decoder to encoder lets the decoder pull from the input at every step. Natural for seq2seq tasks (translation, summarisation), somewhat out of fashion for general-purpose language modelling because decoder-only models can handle both input and output with a single stack.\nVision Transformer (ViT; Dosovitskiy et al., 2021, ICLR arXiv:2010.11929). Split an image into non-overlapping patches (typically 16×16), linearly project each to a d-vector, prepend a learned [CLS] token, add positional embeddings, run a standard encoder stack, classify from the [CLS] token. The paper’s striking observation: with enough pretraining data (JFT-300M), a pure transformer matches a ResNet of comparable compute, despite having no built-in locality or translation equivariance. The lesson was not “convolutions are dead” but “inductive biases can be traded for data at scale.”",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Transformers"
+    ]
+  },
+  {
+    "objectID": "lectures/04-transformers.html#a-transformer-encoder-block-in-pytorch",
+    "href": "lectures/04-transformers.html#a-transformer-encoder-block-in-pytorch",
+    "title": "4 · Transformers",
+    "section": "A transformer encoder block in PyTorch",
+    "text": "A transformer encoder block in PyTorch\nThe following is a from-scratch pre-norm encoder block using nn.MultiheadAttention. It runs on PyTorch 2.x.\n# Treating this as: teaching script. Rigor calibrated accordingly.\n\nfrom __future__ import annotations\n\nimport math\n\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\nclass EncoderBlock(nn.Module):\n    \"\"\"Pre-norm transformer encoder block: MHA + FFN with residual connections.\"\"\"\n\n    def __init__(\n        self,\n        d_model: int,\n        n_heads: int,\n        d_ff: int | None = None,\n        dropout: float = 0.1,\n    ) -&gt; None:\n        super().__init__()\n        d_ff = d_ff if d_ff is not None else 4 * d_model\n        self.norm1 = nn.LayerNorm(d_model)\n        self.attn = nn.MultiheadAttention(\n            embed_dim=d_model,\n            num_heads=n_heads,\n            dropout=dropout,\n            batch_first=True,\n        )\n        self.norm2 = nn.LayerNorm(d_model)\n        self.ffn = nn.Sequential(\n            nn.Linear(d_model, d_ff),\n            nn.GELU(),\n            nn.Dropout(dropout),\n            nn.Linear(d_ff, d_model),\n        )\n        self.dropout = nn.Dropout(dropout)\n\n    def forward(\n        self,\n        x: torch.Tensor,\n        attn_mask: torch.Tensor | None = None,\n        key_padding_mask: torch.Tensor | None = None,\n    ) -&gt; torch.Tensor:\n        # Pre-norm MHA sub-layer\n        h = self.norm1(x)\n        a, _ = self.attn(h, h, h, attn_mask=attn_mask,\n                         key_padding_mask=key_padding_mask,\n                         need_weights=False)\n        x = x + self.dropout(a)\n\n        # Pre-norm FFN sub-layer\n        x = x + self.dropout(self.ffn(self.norm2(x)))\n        return x\n\n\ndef sinusoidal_positions(n: int, d: int) -&gt; torch.Tensor:\n    \"\"\"Vaswani-2017 sinusoidal positional encoding. Returns [n, d].\"\"\"\n    pos = torch.arange(n, dtype=torch.float32).unsqueeze(1)          # [n, 1]\n    i = torch.arange(d // 2, dtype=torch.float32)                    # [d/2]\n    denom = torch.pow(10000.0, 2 * i / d)                            # [d/2]\n    angles = pos / denom                                             # [n, d/2]\n    pe = torch.zeros(n, d)\n    pe[:, 0::2] = torch.sin(angles)\n    pe[:, 1::2] = torch.cos(angles)\n    return pe\n\n\nclass TinyEncoder(nn.Module):\n    \"\"\"Vocab -&gt; embed -&gt; + PE -&gt; N x EncoderBlock -&gt; mean-pool -&gt; logits.\"\"\"\n\n    def __init__(\n        self,\n        vocab_size: int,\n        d_model: int = 128,\n        n_heads: int = 4,\n        n_layers: int = 4,\n        max_len: int = 512,\n        num_classes: int = 2,\n    ) -&gt; None:\n        super().__init__()\n        self.embed = nn.Embedding(vocab_size, d_model)\n        self.register_buffer(\"pe\", sinusoidal_positions(max_len, d_model))\n        self.blocks = nn.ModuleList(\n            [EncoderBlock(d_model, n_heads) for _ in range(n_layers)]\n        )\n        self.norm = nn.LayerNorm(d_model)\n        self.head = nn.Linear(d_model, num_classes)\n\n    def forward(self, tokens: torch.Tensor) -&gt; torch.Tensor:\n        n = tokens.size(1)\n        x = self.embed(tokens) * math.sqrt(self.embed.embedding_dim)\n        x = x + self.pe[:n]\n        for blk in self.blocks:\n            x = blk(x)\n        x = self.norm(x).mean(dim=1)   # mean-pool over sequence\n        return self.head(x)\n\n\ndef one_training_step() -&gt; float:\n    torch.manual_seed(0)\n    device = \"cuda\" if torch.cuda.is_available() else \"cpu\"\n    model = TinyEncoder(vocab_size=1000).to(device)\n    optim = torch.optim.AdamW(model.parameters(), lr=3e-4)\n\n    tokens = torch.randint(0, 1000, (32, 64), device=device)\n    labels = torch.randint(0, 2, (32,), device=device)\n\n    model.train()\n    optim.zero_grad(set_to_none=True)\n    logits = model(tokens)\n    loss = F.cross_entropy(logits, labels)\n    loss.backward()\n    optim.step()\n    return loss.item()\n\n\nif __name__ == \"__main__\":\n    print(f\"loss after one step: {one_training_step():.4f}\")\nA few implementation notes:\n\nbatch_first=True on nn.MultiheadAttention keeps shapes as [batch, seq, feat], matching the rest of modern PyTorch idiom.\nregister_buffer for the positional encoding ensures it moves with .to(device) but is not treated as a trainable parameter.\nThe embedding is scaled by \\sqrt{d_\\text{model}} before adding the positional encoding — a quirk from the original paper, kept for conformity; absence of this scaling rarely changes outcomes.\nFor a causal (decoder) block, build the mask once per sequence length with torch.triu(torch.full((n, n), float(\"-inf\")), diagonal=1) and pass it as attn_mask.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Transformers"
+    ]
+  },
+  {
+    "objectID": "lectures/04-transformers.html#honest-caveats",
+    "href": "lectures/04-transformers.html#honest-caveats",
+    "title": "4 · Transformers",
+    "section": "Honest caveats",
+    "text": "Honest caveats\nFour places where the clean story breaks:\n\nAttention is not interpretability. Attention weights show which keys got high mixing coefficients, not why. Jain & Wallace (2019, NAACL arXiv:1902.10186) showed attention weights can be swapped for very different ones without changing predictions; Serrano & Smith (2019, ACL arXiv:1906.03731) extended the point. Treating attention maps as mechanistic explanations is a common and misleading practice.\nO(n^2) is not always the bottleneck. For short sequences, the FFN sub-layer dominates both parameters and FLOPs. The “efficient attention” literature targets the long-context regime; for most practical sequences, FlashAttention reorders memory access and the quadratic cost is not the limiter.\n“Scales with compute” is an observed empirical trend, not a theorem. Scaling laws (Kaplan et al., 2020, arXiv:2001.08361; Hoffmann et al., 2022 — Chinchilla — arXiv:2203.15556) hold within tested ranges, with assumptions about data composition and training regime. Extrapolation beyond the range of fitted data is a claim, not a result.\nPositional encoding affects length extrapolation strongly, and the practice is still moving. RoPE with YaRN or dynamic NTK scaling is current standard; it is neither clean nor done. If your application depends on inputs longer than what the model saw at training time, expect to measure, not trust.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "4 · Transformers"
+    ]
+  },
+  {
+    "objectID": "lectures/04-transformers.html#references",
+    "href": "lectures/04-transformers.html#references",
+    "title": "4 · Transformers",
+    "section": "References",
+    "text": "References\n\nVaswani, A. et al. (2017). “Attention is all you need.” NeurIPS. arXiv:1706.03762. [canonical]\nDevlin, J., Chang, M.-W., Lee, K. & Toutanova, K. (2019). “BERT: Pre-training of deep bidirectional transformers for language understanding.” NAACL. arXiv:1810.04805. [canonical]\nRadford, A., Wu, J., Child, R., Luan, D., Amodei, D. & Sutskever, I. (2019). “Language models are unsupervised multitask learners” (GPT-2 technical report). OpenAI. [canonical]\nRaffel, C. et al. (2020). “Exploring the limits of transfer learning with a unified text-to-text transformer” (T5). JMLR. arXiv:1910.10683. [canonical]\nDosovitskiy, A. et al. (2021). “An image is worth 16x16 words: Transformers for image recognition at scale” (ViT). ICLR. arXiv:2010.11929. [canonical]\nSu, J., Lu, Y., Pan, S., Murtadha, A., Wen, B. & Liu, Y. (2021). “RoFormer: Enhanced transformer with rotary position embedding.” arXiv:2104.09864. [canonical]\nPress, O., Smith, N. A. & Lewis, M. (2022). “Train short, test long: Attention with linear biases enables input length extrapolation” (ALiBi). ICLR. arXiv:2108.12409. [canonical]\nDao, T., Fu, D. Y., Ermon, S., Rudra, A. & Ré, C. (2022). “FlashAttention: Fast and memory-efficient exact attention with IO-awareness.” NeurIPS. arXiv:2205.14135. [canonical]\nXiong, R. et al. (2020). “On layer normalization in the transformer architecture.” ICML. arXiv:2002.04745. [canonical]\nHoffmann, J. et al. (2022). “Training compute-optimal large language models” (Chinchilla). arXiv:2203.15556. [canonical]\nPyTorch documentation. torch.nn.MultiheadAttention, torch.nn.TransformerEncoderLayer. https://pytorch.org/docs/stable/nn.html.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -354,7 +426,7 @@
     "href": "lectures/04-transformers.html#next",
     "title": "4 · Transformers",
     "section": "Next",
-    "text": "Next\n→ Lecture 5 · Training in practice",
+    "text": "Next\n→ Lecture 5 · Training in practice — optimizers, schedules, regularisation, mixed precision, and the pipeline that works.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -366,7 +438,19 @@
     "href": "lectures/05-training-practice.html",
     "title": "5 · Training in practice",
     "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — expanding each section.",
+    "text": "By the end of this page you’ll be able to:\n\nPick an optimizer and a learning-rate schedule for a new task, and justify the choice against SGD+momentum, AdamW, and Lion.\nApply the regularisation stack — weight decay, dropout, augmentation, label smoothing, early stopping — in the order that matters.\nChoose between batch norm, layer norm, and group norm from the structure of the data and the model.\nTurn on mixed-precision training correctly (bf16 preferred over fp16+scaler), gradient clipping, and gradient accumulation — and diagnose the four failure modes that account for most training bugs.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Training in practice"
+    ]
+  },
+  {
+    "objectID": "lectures/05-training-practice.html#what-youll-get-from-this-lecture",
+    "href": "lectures/05-training-practice.html#what-youll-get-from-this-lecture",
+    "title": "5 · Training in practice",
+    "section": "",
+    "text": "By the end of this page you’ll be able to:\n\nPick an optimizer and a learning-rate schedule for a new task, and justify the choice against SGD+momentum, AdamW, and Lion.\nApply the regularisation stack — weight decay, dropout, augmentation, label smoothing, early stopping — in the order that matters.\nChoose between batch norm, layer norm, and group norm from the structure of the data and the model.\nTurn on mixed-precision training correctly (bf16 preferred over fp16+scaler), gradient clipping, and gradient accumulation — and diagnose the four failure modes that account for most training bugs.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -378,7 +462,7 @@
     "href": "lectures/05-training-practice.html#optimizers",
     "title": "5 · Training in practice",
     "section": "Optimizers",
-    "text": "Optimizers\n\n\n\n\n\n\n\nOptimizer\nWhen to use\n\n\n\n\nSGD + momentum\nVision CNNs trained from scratch; still SOTA on many benchmarks with the right schedule\n\n\nAdam / AdamW\nEverything else. Default. AdamW (Adam with decoupled weight decay) is strictly better than Adam\n\n\nRMSprop\nRNNs historically; rarely needed now\n\n\nLAMB / Lion / Shampoo\nBillion-parameter models with specific needs\n\n\n\nDefault: AdamW with lr=3e-4 and weight_decay=0.01. Tune from there.",
+    "text": "Optimizers\nThree modern defaults, with the regime where each wins.\nSGD with momentum. \nv_{t+1} = \\mu \\, v_t + \\nabla_\\theta \\mathcal{L}(\\theta_t), \\qquad \\theta_{t+1} = \\theta_t - \\eta \\, v_{t+1}.\n Momentum \\mu = 0.9 is the standard choice. SGD+momentum is still the state-of-the-art optimizer for training vision CNNs from scratch on ImageNet-scale datasets with step-decay schedules — ResNet, EfficientNet, and ConvNeXt papers all use it. The empirical case for SGD on vision is that it generalises better than Adam on large-batch, from-scratch classification; the proposed explanation involves implicit regularisation toward flatter minima (Wilson et al., 2017, NeurIPS arXiv:1705.08292), though the full theory is unsettled.\nAdam (Kingma & Ba, 2015, ICLR arXiv:1412.6980). Tracks first and second raw moments of the gradient per parameter and rescales the step: \nm_{t+1} = \\beta_1 m_t + (1 - \\beta_1) g_t, \\qquad v_{t+1} = \\beta_2 v_t + (1 - \\beta_2) g_t^2,\n \n\\hat{m}_{t+1} = \\frac{m_{t+1}}{1 - \\beta_1^{t+1}}, \\quad \\hat{v}_{t+1} = \\frac{v_{t+1}}{1 - \\beta_2^{t+1}}, \\qquad \\theta_{t+1} = \\theta_t - \\eta \\frac{\\hat{m}_{t+1}}{\\sqrt{\\hat{v}_{t+1}} + \\varepsilon}.\n Bias correction on m and v fixes the fact that at t=0 the running averages start from zero. Default (\\beta_1, \\beta_2, \\varepsilon) = (0.9, 0.999, 10^{-8}).\nAdamW (Loshchilov & Hutter, 2019, ICLR arXiv:1711.05101). The fix that mattered. Standard Adam implementations bolt weight decay onto the gradient before the moment estimates, which couples weight decay to the adaptive scaling — small-gradient parameters get effectively less regularisation. AdamW decouples weight decay and applies it directly to the parameters: \n\\theta_{t+1} = \\theta_t - \\eta \\left( \\frac{\\hat{m}_{t+1}}{\\sqrt{\\hat{v}_{t+1}} + \\varepsilon} + \\lambda \\theta_t \\right).\n For transformers and most non-vision tasks, AdamW is strictly better than Adam. Use it as the default.\nLion (Chen et al., 2023, NeurIPS arXiv:2302.06675). Keeps only the sign of a momentum-smoothed gradient: \nc_t = \\beta_1 m_t + (1 - \\beta_1) g_t, \\qquad \\theta_{t+1} = \\theta_t - \\eta \\big( \\text{sign}(c_t) + \\lambda \\theta_t \\big), \\qquad m_{t+1} = \\beta_2 m_t + (1 - \\beta_2) g_t.\n Half the memory of AdamW (no v state). Discovered by symbolic search on optimizer space. Matches or beats AdamW on many language and vision benchmarks at smaller or equal compute, but is sensitive to learning rate — use roughly 3{\\times} smaller than you would for AdamW.\nPractical recommendation. For transformer training (language, ViT, multimodal): AdamW with \\eta = 3 \\times 10^{-4}, weight decay 0.01 to 0.1, (\\beta_1, \\beta_2) = (0.9, 0.95) at large scale (the smaller \\beta_2 stabilises training; the Chinchilla-era standard). For vision CNNs trained from scratch: SGD+momentum with \\eta = 0.1, momentum 0.9, weight decay 5 \\times 10^{-4}, step decay or cosine. Lion is worth trying when memory is the bottleneck.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -390,7 +474,7 @@
     "href": "lectures/05-training-practice.html#learning-rate-schedules",
     "title": "5 · Training in practice",
     "section": "Learning-rate schedules",
-    "text": "Learning-rate schedules\nTraining with a constant learning rate is almost never optimal.\n\nLinear warmup → cosine decay: the modern default for transformers.\nStep decay: still common in vision (ResNet-style training).\n1-cycle: one triangular ramp up then down. Often finds good solutions fast.\nReduceLROnPlateau: adaptive, cuts LR when val loss stops improving.\n\nfrom torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR\n\nwarmup = LinearLR(optimizer, start_factor=0.01, total_iters=1000)\ndecay = CosineAnnealingLR(optimizer, T_max=num_training_steps - 1000)\nscheduler = SequentialLR(optimizer, [warmup, decay], milestones=[1000])",
+    "text": "Learning-rate schedules\nA constant learning rate wastes the start of training (gradients are large, you want small steps) and the end of training (loss is flat, you want tiny steps to fine-tune).\nCosine with linear warmup — the modern default for transformers. \n\\eta_t = \\begin{cases}\n\\eta_\\text{max} \\cdot t / T_\\text{warm} & t \\le T_\\text{warm} \\\\\n\\eta_\\text{min} + \\tfrac{1}{2}(\\eta_\\text{max} - \\eta_\\text{min}) \\big( 1 + \\cos\\!\\big( \\tfrac{(t - T_\\text{warm}) \\pi}{T_\\text{total} - T_\\text{warm}} \\big) \\big) & t &gt; T_\\text{warm}\n\\end{cases}\n Warmup is typically 1–10% of total steps. \\eta_\\text{min} is 1–10% of \\eta_\\text{max}. Introduced by Loshchilov & Hutter (2017, ICLR arXiv:1608.03983, SGDR); near-universal in LLM training.\nStep decay. Multiply by 0.1 at scheduled epochs (30, 60, 90 is the ImageNet ResNet default). Still competitive in vision.\nOne-cycle (Smith, 2018, arXiv:1803.09820). A single triangular ramp up then down of the learning rate, usually combined with momentum ramping in the opposite direction. Good for short training budgets and reproducing super-convergence results on CIFAR-scale.\nCyclical learning rates (Smith, 2017, WACV arXiv:1506.01186). The underlying idea: periodically re-raise the learning rate to escape saddle points and sharp minima. Mostly subsumed by cosine with restarts in current practice.\nReduceLROnPlateau. Cut the learning rate when validation loss has not improved for patience epochs. The lazy option — useful when you do not have a known training budget, awkward otherwise.\nfrom torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR\n\noptim = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.01)\nwarmup_steps = 1_000\ntotal_steps = 100_000\n\nwarmup = LinearLR(optim, start_factor=0.01, end_factor=1.0, total_iters=warmup_steps)\ndecay = CosineAnnealingLR(optim, T_max=total_steps - warmup_steps, eta_min=3e-5)\nscheduler = SequentialLR(optim, [warmup, decay], milestones=[warmup_steps])\nCall scheduler.step() once per optimizer step, not once per epoch. SequentialLR composes the two schedulers at the given milestone.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -402,7 +486,19 @@
     "href": "lectures/05-training-practice.html#regularisation",
     "title": "5 · Training in practice",
     "section": "Regularisation",
-    "text": "Regularisation\nIn rough order of impact:\n\nWeight decay (AdamW(..., weight_decay=0.01)). Almost free.\nDropout (nn.Dropout(p=0.1 to 0.5)). Standard between layers.\nData augmentation: for vision — random crops, flips, colour jitter. For text — back-translation, noisy embeddings.\nEarly stopping: monitor val loss, stop when it rises for patience epochs.\nStochastic depth / DropPath: random layer skipping. Used in deep transformers.\nLabel smoothing: softens target distributions. Good for classification with many classes.",
+    "text": "Regularisation\nOrdered by typical impact per unit of effort.\nWeight decay. Costs one line (weight_decay=0.01). Prefer AdamW over Adam so the decay is decoupled. For transformers, exclude bias and LayerNorm parameters from decay — these are not the parameters you want to shrink:\ndecay_params, no_decay_params = [], []\nfor name, p in model.named_parameters():\n    if p.requires_grad:\n        (no_decay_params if p.ndim &lt; 2 or \"bias\" in name else decay_params).append(p)\noptim = torch.optim.AdamW(\n    [{\"params\": decay_params, \"weight_decay\": 0.1},\n     {\"params\": no_decay_params, \"weight_decay\": 0.0}],\n    lr=3e-4,\n)\nDropout (Srivastava et al., 2014, JMLR 15:1929). Zero each activation with probability p at training, scale the survivors by 1/(1-p). Set between layers; p = 0.1 for transformer attention and FFN, p = 0.3–0.5 for dense heads. In modern large-model training, dropout is often turned off — overfitting is not the bottleneck when data dwarfs parameters.\nData augmentation. Vision: RandomResizedCrop, RandomHorizontalFlip, colour jitter, RandAugment (Cubuk et al., 2020, NeurIPSW arXiv:1909.13719). Mixup (Zhang et al., 2018, ICLR arXiv:1710.09412) trains on convex combinations (\\lambda x_i + (1-\\lambda) x_j, \\lambda y_i + (1-\\lambda) y_j) with \\lambda \\sim \\text{Beta}(\\alpha, \\alpha). Cutout (DeVries & Taylor, 2017, arXiv:1708.04552) blacks out a random patch. CutMix (Yun et al., 2019, ICCV arXiv:1905.04899) splices patches between images. Each buys 0.5–2 top-1 points on ImageNet-scale benchmarks.\nLabel smoothing (Szegedy et al., 2016, CVPR arXiv:1512.00567). Replace the one-hot target with (1 - \\varepsilon) \\mathbf{1}_y + \\varepsilon / K. Typically \\varepsilon = 0.1. Prevents the network from driving logits to \\pm \\infty to fit one-hot targets, and typically improves calibration and robustness. Trivial to turn on: F.cross_entropy(logits, targets, label_smoothing=0.1).\nEarly stopping. Track validation loss; when it stops improving, stop. The cheapest regulariser; the first one to try.\nStochastic depth / DropPath (Huang et al., 2016, ECCV arXiv:1603.09382). Skip whole residual blocks with probability growing with depth. Standard in deep ViT and ConvNeXt training.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Training in practice"
+    ]
+  },
+  {
+    "objectID": "lectures/05-training-practice.html#normalisation",
+    "href": "lectures/05-training-practice.html#normalisation",
+    "title": "5 · Training in practice",
+    "section": "Normalisation",
+    "text": "Normalisation\nFour variants that all normalise — subtract a mean, divide by a standard deviation, apply a learnable affine — but across different axes. For a tensor of shape [N, C, H, W] (N batch, C channels, H W spatial):\n\nBatchNorm normalises across [N, H, W] per channel. Needs large batches to estimate stable statistics; fails on batch size 1. Default for CNNs.\nLayerNorm normalises across [C, H, W] per sample. Batch-size-independent. Default for transformers and anywhere batch statistics are unreliable.\nGroupNorm (Wu & He, 2018, ECCV arXiv:1803.08494) normalises across [C/G, H, W] per sample, splitting channels into G groups. A middle ground — works with small batches, outperforms BatchNorm at batch size \\le 8. Standard for detection and segmentation where per-GPU batch is small.\nInstanceNorm normalises across [H, W] per sample per channel. Standard for style transfer; rarely useful elsewhere.\n\nRMSNorm (Zhang & Sennrich, 2019, NeurIPS arXiv:1910.07467) drops the mean subtraction from LayerNorm — y = x / \\sqrt{\\text{mean}(x^2) + \\varepsilon} \\cdot \\gamma — and is standard in LLaMA-era LLMs. Marginally cheaper, no accuracy penalty.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -414,7 +510,7 @@
     "href": "lectures/05-training-practice.html#mixed-precision-training",
     "title": "5 · Training in practice",
     "section": "Mixed-precision training",
-    "text": "Mixed-precision training\nTraining in fp16 (or bf16) is 2× faster and uses half the memory. Modern PyTorch makes this trivial:\nfrom torch.cuda.amp import autocast, GradScaler\n\nscaler = GradScaler()\nfor x, y in train_loader:\n    optimizer.zero_grad()\n    with autocast():\n        pred = model(x)\n        loss = loss_fn(pred, y)\n    scaler.scale(loss).backward()\n    scaler.step(optimizer)\n    scaler.update()\nbf16 (Ampere+ GPUs) avoids the need for a loss scaler and is more stable than fp16.",
+    "text": "Mixed-precision training\nDefault compute dtype should be bf16 on any GPU that supports it (Ampere and later: A100, H100, RTX 30xx/40xx/50xx; TPU v3+). bf16 has the same 8-bit exponent as fp32 and a 7-bit mantissa; fp16 has a 5-bit exponent and 10-bit mantissa. The wider exponent means bf16 does not underflow or overflow during gradient computation the way fp16 does — no loss scaler is required.\nModern PyTorch idiom with torch.amp.autocast:\nfrom torch.amp import autocast, GradScaler\n\ndevice_type = \"cuda\"\nuse_bf16 = torch.cuda.is_bf16_supported()\namp_dtype = torch.bfloat16 if use_bf16 else torch.float16\nscaler = GradScaler(device_type, enabled=not use_bf16)\n\nfor x, y in train_loader:\n    x, y = x.to(device_type), y.to(device_type)\n    optim.zero_grad(set_to_none=True)\n\n    with autocast(device_type=device_type, dtype=amp_dtype):\n        logits = model(x)\n        loss = F.cross_entropy(logits, y)\n\n    if use_bf16:\n        loss.backward()\n        optim.step()\n    else:\n        scaler.scale(loss).backward()\n        scaler.unscale_(optim)\n        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)\n        scaler.step(optim)\n        scaler.update()\nThe gradient scaler for fp16 multiplies the loss by a large constant before backward (to shift gradients into the representable range), then divides out before the step. For bf16, the scaler is disabled and the pattern collapses to a standard loop.\nVerify the PyTorch API against https://pytorch.org/docs/stable/amp.html. The import path was historically torch.cuda.amp; the current stable alias is torch.amp with device_type as an argument, which generalises to ROCm and MPS backends.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -426,7 +522,7 @@
     "href": "lectures/05-training-practice.html#gradient-clipping",
     "title": "5 · Training in practice",
     "section": "Gradient clipping",
-    "text": "Gradient clipping\nFor RNNs and transformers, gradients can explode. Clip them:\ntorch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)\nDefault max_norm=1.0 is fine for most transformer training.",
+    "text": "Gradient clipping\nTransformers and RNNs occasionally produce gradient norms that spike several orders of magnitude above baseline — often because of a bad batch, a numerical blow-up in attention, or a learning rate edge case. Clip:\ntorch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)\nThe function scales the full-parameter gradient so that its L2 norm is at most max_norm. Called after backward, before optim.step(). Standard max_norm=1.0 for transformer training; CNN training usually works without clipping.\nWith mixed precision, call scaler.unscale_(optim) first so the clip operates on the true (not loss-scaled) gradient norm. See the loop above.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -434,11 +530,23 @@
     ]
   },
   {
-    "objectID": "lectures/05-training-practice.html#monitoring-that-matters",
-    "href": "lectures/05-training-practice.html#monitoring-that-matters",
+    "objectID": "lectures/05-training-practice.html#gradient-accumulation",
+    "href": "lectures/05-training-practice.html#gradient-accumulation",
     "title": "5 · Training in practice",
-    "section": "Monitoring that matters",
-    "text": "Monitoring that matters\nLog, at least:\n\nTraining loss (per step or per epoch — per step is more useful for debugging).\nValidation loss (per epoch).\nGradient norm per step — spikes mean your LR is too high or your inputs have outliers.\nParameter norm per layer — exploding parameters mean weight decay is too low.\nLearning rate — sanity check that your schedule is doing what you think.\n\nIf you only log one number, log validation loss. If you log two, add gradient norm.",
+    "section": "Gradient accumulation",
+    "text": "Gradient accumulation\nWhen the batch you want does not fit in memory: run k forward-backward passes with k-times-smaller micro-batches, accumulating gradients without stepping, then step once. The effective batch is the sum.\naccum_steps = 4\noptim.zero_grad(set_to_none=True)\nfor i, (x, y) in enumerate(train_loader):\n    with autocast(device_type=\"cuda\", dtype=torch.bfloat16):\n        loss = F.cross_entropy(model(x), y) / accum_steps\n    loss.backward()\n    if (i + 1) % accum_steps == 0:\n        optim.step()\n        optim.zero_grad(set_to_none=True)\nThe /accum_steps scaling is to match the gradient magnitude of a true-size batch (where loss is averaged over examples). Note that batch-norm statistics remain computed over the micro-batch — gradient accumulation does not fix small-batch batch-norm pathology; switch to layer or group norm if that is the issue.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Training in practice"
+    ]
+  },
+  {
+    "objectID": "lectures/05-training-practice.html#four-failure-modes-and-their-fixes",
+    "href": "lectures/05-training-practice.html#four-failure-modes-and-their-fixes",
+    "title": "5 · Training in practice",
+    "section": "Four failure modes and their fixes",
+    "text": "Four failure modes and their fixes\nCommon training bugs, with the symptoms that distinguish them.\nLoss stuck at \\log(K) (where K is the number of classes, for cross-entropy). The network is outputting uniform distributions. Possible causes: learning rate too low, bad initialisation (dead ReLUs), data pipeline returning constant labels, or logits clamped somewhere. Check the gradient norm: if it is near zero, no signal is reaching the parameters.\nLoss diverges to NaN. Numerical overflow. Common causes: learning rate too high; fp16 without a gradient scaler; softmax on unbounded logits (the -inf in a causal mask collides with another -inf); division by a running statistic that collapsed to zero. First response: switch to bf16 or lower the learning rate by 10x. Second response: look at where the first NaN appears (torch.autograd.set_detect_anomaly(True) is a slow but useful diagnostic).\nTrain loss drops, validation loss rises. Classical overfitting. Add regularisation — weight decay, dropout, augmentation — in that order. If nothing works and the gap keeps widening, data size is the bottleneck and no regulariser will save you.\nTrain and val both plateau well above zero. Underfitting. The model is not capable of fitting the data. Increase capacity (width and depth), or revisit whether the optimizer and schedule actually reached a stable regime. Check that the learning rate schedule is doing what you think — a common bug is a scheduler that silently stops stepping because it was stepped by epoch instead of by iteration.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -450,7 +558,31 @@
     "href": "lectures/05-training-practice.html#the-pipeline-that-works",
     "title": "5 · Training in practice",
     "section": "The pipeline that works",
-    "text": "The pipeline that works\n\nStart with AdamW, lr=3e-4, weight_decay=0.01, batch size as large as fits.\nAdd warmup for the first ~5% of steps.\nAdd cosine decay.\nEnable mixed precision.\nAdd gradient clipping at 1.0.\nLog train/val loss + gradient norm.\n\nThis recipe doesn’t overfit to any one paper or architecture. It’s the modern default.",
+    "text": "The pipeline that works\nStarting defaults for a new transformer training run:\n\nAdamW with \\eta = 3 \\times 10^{-4}, weight decay 0.1 on linear weights and 0 on biases + norms, (\\beta_1, \\beta_2) = (0.9, 0.95).\nLinear warmup for 1–5% of total steps, cosine decay to \\eta_\\text{min} = 3 \\times 10^{-5} over the remainder.\nbf16 autocast if the GPU supports it; otherwise fp16 with a gradient scaler.\nGradient clipping at max_norm=1.0.\nGradient accumulation to reach the desired effective batch.\nLog, every optimizer step: train loss, learning rate, gradient norm. Every epoch: validation loss, per-layer parameter norm, per-layer gradient norm.\nEarly stopping with a checkpoint on the best validation loss.\n\nFor from-scratch vision CNN training on ImageNet-scale, swap AdamW for SGD+momentum (lr 0.1, momentum 0.9, weight decay 5 \\times 10^{-4}) with cosine or step decay, keep everything else.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Training in practice"
+    ]
+  },
+  {
+    "objectID": "lectures/05-training-practice.html#honest-caveats",
+    "href": "lectures/05-training-practice.html#honest-caveats",
+    "title": "5 · Training in practice",
+    "section": "Honest caveats",
+    "text": "Honest caveats\n\nDefaults are not laws. The recipe above is the current consensus; it is not optimal for every dataset, model, or hardware target. The usual pathologies are around batch size (large batch needs linear LR scaling and longer warmup; the Goyal et al. 2017, arXiv:1706.02677 paper is the reference), learning rate (far too high is the second-most-common bug, after a broken data pipeline), and the interaction between weight decay and learning rate (the implicit regularisation depends on the product).\nReproducibility is not free. torch.use_deterministic_algorithms(True) costs performance, and some cuDNN kernels have no deterministic alternative. For the purpose of a paper, set seeds everywhere, log everything, run multiple seeds and report variance. For the purpose of production, set seeds and move on.\nThe best optimizer is often “use the one from the reference implementation.” When reproducing a result, match the optimizer, schedule, batch size, augmentation stack, and data loader. Changing the optimizer because you prefer it is a frequent source of unreproducible numbers.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "5 · Training in practice"
+    ]
+  },
+  {
+    "objectID": "lectures/05-training-practice.html#references",
+    "href": "lectures/05-training-practice.html#references",
+    "title": "5 · Training in practice",
+    "section": "References",
+    "text": "References\n\nKingma, D. P. & Ba, J. (2015). “Adam: A method for stochastic optimization.” ICLR. arXiv:1412.6980. [canonical]\nLoshchilov, I. & Hutter, F. (2019). “Decoupled weight decay regularization” (AdamW). ICLR. arXiv:1711.05101. [canonical]\nLoshchilov, I. & Hutter, F. (2017). “SGDR: Stochastic gradient descent with warm restarts.” ICLR. arXiv:1608.03983. [canonical]\nSmith, L. N. (2017). “Cyclical learning rates for training neural networks.” WACV. arXiv:1506.01186. [canonical]\nSmith, L. N. (2018). “A disciplined approach to neural network hyper-parameters: Part 1 — learning rate, batch size, momentum, and weight decay.” arXiv:1803.09820. [canonical]\nChen, X. et al. (2023). “Symbolic discovery of optimization algorithms” (Lion). NeurIPS. arXiv:2302.06675. [canonical]\nWilson, A. C., Roelofs, R., Stern, M., Srebro, N. & Recht, B. (2017). “The marginal value of adaptive gradient methods in machine learning.” NeurIPS. arXiv:1705.08292. [canonical]\nSrivastava, N. et al. (2014). “Dropout: A simple way to prevent neural networks from overfitting.” JMLR 15:1929. [canonical]\nSzegedy, C. et al. (2016). “Rethinking the Inception architecture for computer vision” (label smoothing). CVPR. arXiv:1512.00567. [canonical]\nZhang, H., Cisse, M., Dauphin, Y. N. & Lopez-Paz, D. (2018). “mixup: Beyond empirical risk minimization.” ICLR. arXiv:1710.09412. [canonical]\nWu, Y. & He, K. (2018). “Group normalization.” ECCV. arXiv:1803.08494. [canonical]\nZhang, B. & Sennrich, R. (2019). “Root mean square layer normalization” (RMSNorm). NeurIPS. arXiv:1910.07467. [canonical]\nGoyal, P. et al. (2017). “Accurate, large minibatch SGD: Training ImageNet in 1 hour.” arXiv:1706.02677. [canonical]\nPyTorch documentation. torch.amp, torch.optim.lr_scheduler, torch.nn.utils.clip_grad_norm_. https://pytorch.org/docs/stable/.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -462,7 +594,7 @@
     "href": "lectures/05-training-practice.html#return",
     "title": "5 · Training in practice",
     "section": "Return",
-    "text": "Return\nTo course home · or try Lab 1 · First network on MNIST",
+    "text": "Return\nTo course home · or try Lab 1 · First network on MNIST.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -546,7 +678,7 @@
     "href": "lectures/03-cnn.html",
     "title": "3 · Convolutional networks",
     "section": "",
-    "text": "WarningStatus\n\n\n\nDraft outline — full content and figures to follow.",
+    "text": "By the end of this page you’ll be able to:\n\nState the 2D convolution operation, compute output spatial sizes from kernel/stride/padding, and count the parameters of a Conv2d layer without running the code.\nExplain why convolutional parameter sharing is cheaper than a dense layer by orders of magnitude, and why that cheapness is actually an inductive bias (translation equivariance) rather than only a compute trick.\nTrace the lineage from LeNet (1998) through AlexNet, VGG, ResNet, Inception, EfficientNet, to ConvNeXt, and state what each architecture actually contributed.\nBuild and train a small CNN on CIFAR-10-shaped tensors end-to-end in PyTorch 2.x, and reason about when a transformer would be the better default.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -554,11 +686,11 @@
     ]
   },
   {
-    "objectID": "lectures/03-cnn.html#the-convolution-operation",
-    "href": "lectures/03-cnn.html#the-convolution-operation",
+    "objectID": "lectures/03-cnn.html#what-youll-get-from-this-lecture",
+    "href": "lectures/03-cnn.html#what-youll-get-from-this-lecture",
     "title": "3 · Convolutional networks",
-    "section": "The convolution operation",
-    "text": "The convolution operation\nA 2D convolution slides a small filter (kernel) across an input image and computes a dot product at each position. If the filter has size k \\times k and the image is H \\times W, the output has size (H - k + 1) \\times (W - k + 1) (no padding).\nThe hyperparameters:\n\nKernel size k — receptive field at this layer. 3×3 is the modern default (Simonyan–Zisserman, VGG).\nStride s — step size when sliding. Stride 2 halves the spatial resolution.\nPadding — how to handle borders. \"same\" keeps spatial size; \"valid\" shrinks.\nNumber of output channels — how many filters to learn in parallel.\n\nIn PyTorch:\nnn.Conv2d(in_channels=3, out_channels=64, kernel_size=3, padding=1)",
+    "section": "",
+    "text": "By the end of this page you’ll be able to:\n\nState the 2D convolution operation, compute output spatial sizes from kernel/stride/padding, and count the parameters of a Conv2d layer without running the code.\nExplain why convolutional parameter sharing is cheaper than a dense layer by orders of magnitude, and why that cheapness is actually an inductive bias (translation equivariance) rather than only a compute trick.\nTrace the lineage from LeNet (1998) through AlexNet, VGG, ResNet, Inception, EfficientNet, to ConvNeXt, and state what each architecture actually contributed.\nBuild and train a small CNN on CIFAR-10-shaped tensors end-to-end in PyTorch 2.x, and reason about when a transformer would be the better default.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -566,11 +698,11 @@
     ]
   },
   {
-    "objectID": "lectures/03-cnn.html#why-convolutions-not-mlps-for-images",
-    "href": "lectures/03-cnn.html#why-convolutions-not-mlps-for-images",
+    "objectID": "lectures/03-cnn.html#the-2d-convolution",
+    "href": "lectures/03-cnn.html#the-2d-convolution",
     "title": "3 · Convolutional networks",
-    "section": "Why convolutions, not MLPs, for images",
-    "text": "Why convolutions, not MLPs, for images\nThree inductive biases that matter for vision:\n\nLocality: nearby pixels are related. Convolutions only look at local neighbourhoods.\nTranslation equivariance: an object looks the same whether in the top-left or bottom-right. Convolutions respond the same way to a shifted input.\nParameter sharing: the same filter applies everywhere. A 3×3 Conv2d with 64 input channels and 64 output channels has 64 × 64 × 3 × 3 = 36,864 parameters — not millions.\n\nMLPs have none of these biases. For a 224×224 RGB image, a fully-connected input layer has 150,528 parameters per hidden unit. Convolutional architectures use thousands of times less.",
+    "section": "The 2D convolution",
+    "text": "The 2D convolution\nGiven an input tensor x \\in \\mathbb{R}^{C_\\text{in} \\times H \\times W} (channels first, as PyTorch stores them) and a learnable kernel w \\in \\mathbb{R}^{C_\\text{out} \\times C_\\text{in} \\times k \\times k} plus a bias b \\in \\mathbb{R}^{C_\\text{out}}, the output of a Conv2d layer at output channel c, spatial location (i, j) is\n\ny_{c, i, j} = b_c + \\sum_{c'=1}^{C_\\text{in}} \\sum_{u=0}^{k-1} \\sum_{v=0}^{k-1} w_{c, c', u, v} \\cdot x_{c', \\, s \\cdot i + u - p, \\, s \\cdot j + v - p},\n\nwith stride s and (symmetric) zero-padding p. This is a cross-correlation in the signal-processing sense — PyTorch (and most frameworks) call it “convolution” by convention, without flipping the kernel; the learned weights absorb the sign if a true convolution is ever needed.\nOutput spatial size. With input spatial extent H, kernel k, stride s, padding p:\n\nH_\\text{out} = \\left\\lfloor \\frac{H + 2p - k}{s} \\right\\rfloor + 1.\n\nThe same formula on the width. Memorise this one — it gets you through every architecture diagram.\nParameter count. A Conv2d(C_in, C_out, kernel_size=k) has\n\nk^2 \\cdot C_\\text{in} \\cdot C_\\text{out} + C_\\text{out}\n\nlearnable scalars (weight tensor plus bias). Crucially, this count does not depend on H or W. A 3×3 Conv2d(64, 64) is 36,928 parameters whether the feature map is 224×224 or 7×7. That size-independence is the inductive bias at work: the layer encodes “apply the same local filter everywhere,” and the parameter count reflects exactly that assumption.\nFor contrast, a fully-connected layer mapping 224 \\times 224 \\times 3 pixels to a single 1024-unit hidden layer carries 224 \\cdot 224 \\cdot 3 \\cdot 1024 = 154{,}140{,}672 parameters — a four-order-of-magnitude penalty for ignoring the grid structure.\nEquivariance, not invariance. The precise claim is: if T_\\delta denotes a spatial shift by \\delta pixels, then\n\n\\text{Conv}(T_\\delta x) = T_\\delta (\\text{Conv}(x))\n\nup to boundary effects. Convolutions commute with translations. They are not invariant — the output moves when the input moves — but downstream pooling and global averaging turn equivariance into approximate invariance. This distinction matters when you reach group-equivariant networks (Cohen & Welling, 2016, ICML arXiv:1602.07576) where the same argument gets lifted to rotations and reflections.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -578,11 +710,11 @@
     ]
   },
   {
-    "objectID": "lectures/03-cnn.html#the-cnn-recipe-classic",
-    "href": "lectures/03-cnn.html#the-cnn-recipe-classic",
+    "objectID": "lectures/03-cnn.html#receptive-field",
+    "href": "lectures/03-cnn.html#receptive-field",
     "title": "3 · Convolutional networks",
-    "section": "The CNN recipe (classic)",
-    "text": "The CNN recipe (classic)\nimport torch.nn as nn\n\nclass SimpleCNN(nn.Module):\n    def __init__(self, num_classes=10):\n        super().__init__()\n        self.features = nn.Sequential(\n            nn.Conv2d(3, 32, 3, padding=1), nn.ReLU(),\n            nn.Conv2d(32, 32, 3, padding=1), nn.ReLU(),\n            nn.MaxPool2d(2),                            # halve spatial resolution\n            nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(),\n            nn.Conv2d(64, 64, 3, padding=1), nn.ReLU(),\n            nn.MaxPool2d(2),\n        )\n        self.classifier = nn.Sequential(\n            nn.Flatten(),\n            nn.Linear(64 * 8 * 8, 128), nn.ReLU(),\n            nn.Dropout(0.5),\n            nn.Linear(128, num_classes),\n        )\n\n    def forward(self, x):\n        return self.classifier(self.features(x))\nThe pattern: alternating convolutions (feature extraction) with pooling (spatial downsampling), then an MLP head for the task.",
+    "section": "Receptive field",
+    "text": "Receptive field\nThe receptive field of a unit at some layer is the set of input pixels it can possibly depend on. For a single layer with kernel k, stride 1, no dilation, the receptive field is k \\times k. Stacking L such 3 \\times 3 layers gives a receptive field of\n\nr_L = 1 + L \\cdot (k - 1) = 1 + 2L\n\nso ten stacked 3 \\times 3 convolutions see a 21 \\times 21 window. Strided layers and pooling grow the receptive field much faster; dilated convolutions grow it exponentially by skipping positions inside the kernel (Yu & Koltun, 2016, ICLR arXiv:1511.07122). The general recursive formula, with layer \\ell having kernel k_\\ell, stride s_\\ell, and jump j_\\ell = \\prod_{i &lt; \\ell} s_i, is\n\nr_\\ell = r_{\\ell - 1} + (k_\\ell - 1) \\cdot j_{\\ell - 1}.\n\nThe effective receptive field — how much of that theoretical window actually influences the output, measured by gradient magnitude — is Gaussian-shaped and much smaller than the nominal one (Luo et al., 2016, NeurIPS arXiv:1701.04128). This is one of several places where the intuitive story about CNNs is cleaner than the measured behaviour.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -590,11 +722,11 @@
     ]
   },
   {
-    "objectID": "lectures/03-cnn.html#what-modern-cnns-added",
-    "href": "lectures/03-cnn.html#what-modern-cnns-added",
+    "objectID": "lectures/03-cnn.html#pooling-and-normalisation",
+    "href": "lectures/03-cnn.html#pooling-and-normalisation",
     "title": "3 · Convolutional networks",
-    "section": "What modern CNNs added",
-    "text": "What modern CNNs added\n\nResNet (2015): skip connections — y = F(x) + x. Lets you train 100+ layers without vanishing gradients. Still the right choice for most “just need a CNN” tasks.\nDenseNet, EfficientNet, ConvNeXt: refinements. Diminishing returns.\nVision Transformers (ViT, 2020): dropped convolutions entirely, replaced with patches + attention. Competitive on large-scale pretraining, less sample-efficient than CNNs on small datasets.",
+    "section": "Pooling and normalisation",
+    "text": "Pooling and normalisation\nPooling downsamples a spatial dimension by aggregating within a window. Max pooling keeps the strongest activation; average pooling takes the mean. Modern architectures often skip explicit pooling in favour of strided convolutions (same downsampling, learnable), but global average pooling at the head of the network — collapsing the final H \\times W map to a single C-vector by averaging — is near-universal.\nBatch normalisation (Ioffe & Szegedy, 2015, ICML arXiv:1502.03167) normalises each channel over the batch and spatial dimensions, then applies a learnable affine:\n\n\\hat{x}_{b, c, i, j} = \\frac{x_{b, c, i, j} - \\mu_c}{\\sqrt{\\sigma_c^2 + \\varepsilon}}, \\qquad y_{b, c, i, j} = \\gamma_c \\hat{x}_{b, c, i, j} + \\beta_c.\n\nAt inference the running statistics (\\mu_c, \\sigma_c^2) replace the batch statistics. The original paper framed it as reducing internal covariate shift; a later analysis argued the real effect is smoothing the optimisation landscape (Santurkar et al., 2018, NeurIPS arXiv:1805.11604). Whichever story you prefer, batch norm empirically lets you use higher learning rates and trains deeper networks faster. For small batches it degrades; group norm or layer norm is the fallback — see Lecture 5.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -602,11 +734,59 @@
     ]
   },
   {
-    "objectID": "lectures/03-cnn.html#when-to-prefer-cnn-vs-transformer-for-vision",
-    "href": "lectures/03-cnn.html#when-to-prefer-cnn-vs-transformer-for-vision",
+    "objectID": "lectures/03-cnn.html#a-guided-tour-of-the-architecture-lineage",
+    "href": "lectures/03-cnn.html#a-guided-tour-of-the-architecture-lineage",
     "title": "3 · Convolutional networks",
-    "section": "When to prefer CNN vs transformer for vision",
-    "text": "When to prefer CNN vs transformer for vision\n\nSmall dataset, from scratch: CNN.\nLarge dataset or pretrained model available: ViT or ConvNeXt — use whatever’s pretrained on ImageNet-scale.\nHigh-resolution medical/satellite imagery: CNN (handles arbitrary sizes natively).",
+    "section": "A guided tour of the architecture lineage",
+    "text": "A guided tour of the architecture lineage\nThe point of the tour is not nostalgia — each step added one idea that stuck.\nLeNet-5 (LeCun et al., 1998, Proc. IEEE 86:2278–2324). Two conv layers, two subsample layers, three fully connected layers, tanh activations. Trained on 32×32 MNIST digits. The template for every convnet that followed: alternating conv + downsample, then a dense head. For a long time this was the only published application of a deep learning system in production — the US Postal Service’s cheque reader.\nAlexNet (Krizhevsky, Sutskever & Hinton, 2012, NeurIPS). The shock paper. Eight weight layers, 60M parameters, ReLU instead of tanh, dropout on the dense layers, trained on two GPUs for a week. Cut ImageNet top-5 error from 26% to 15%. What the paper actually contributed: proof that at ImageNet scale + GPU compute, convnets were not merely competitive but dominant. The ReLU + GPU + dropout combination is the one every practitioner inherited.\nVGG (Simonyan & Zisserman, 2015, ICLR arXiv:1409.1556). The minimalist response. Stack only 3 \\times 3 convolutions, double the channel count whenever you halve spatial resolution, keep going. VGG-16 has 138M parameters and is painful to train from scratch, but it established the 3 \\times 3 default and the “channels double at each stage” scaling rule.\nInception / GoogLeNet (Szegedy et al., 2015, CVPR arXiv:1409.4842). Each “Inception module” runs 1 \\times 1, 3 \\times 3, 5 \\times 5 convs and a pooling branch in parallel and concatenates the outputs. 1 \\times 1 convolutions as cheap channel mixers and as bottleneck projections are the ideas that stuck; the modular branching was later overtaken by cleaner residual designs.\nResNet (He, Zhang, Ren & Sun, 2016, CVPR arXiv:1512.03385). The paper that genuinely unlocked depth. A residual block computes\n\ny = F(x; \\theta) + x,\n\nwith F typically two or three convs with batch norm and ReLU. The addition is pointwise; when channel counts change, a 1 \\times 1 projection on the skip side matches shapes. Why it helps: with the identity shortcut, the gradient of the block with respect to its input is\n\n\\frac{\\partial y}{\\partial x} = \\frac{\\partial F}{\\partial x} + I,\n\nso even if \\partial F / \\partial x has nearly-zero singular values (vanishing gradients in a very deep stack), the identity term keeps the gradient of order one. ResNet-50 and ResNet-152 trained to 152 layers and beat every prior architecture on ImageNet. The residual block is still the most-used building block in 2026.\nInception-v4 / ResNeXt / DenseNet / SENet. The 2016–2018 refinement era. Group convolutions, dense skip connections, channel-wise attention. Each squeezed another ~1% ImageNet top-1. None changed the recipe.\nEfficientNet (Tan & Le, 2019, ICML arXiv:1905.11946). Compound scaling: jointly scale depth, width, and input resolution with fixed ratios tuned by neural architecture search. The compound rule — scale depth by \\alpha^\\phi, width by \\beta^\\phi, resolution by \\gamma^\\phi with \\alpha \\beta^2 \\gamma^2 \\approx 2 — gives a Pareto-optimal family on the parameter-vs-accuracy front. In practice the EfficientNet backbones (B0–B7) are still common off-the-shelf baselines.\nConvNeXt (Liu et al., 2022, CVPR arXiv:2201.03545). The “CNNs weren’t beaten, they were under-tuned” paper. Takes a ResNet, imports modernisations from Vision Transformers one at a time — depth-wise convolutions, larger kernels, inverted bottleneck, layer norm, GELU, fewer activations, fewer norms — and ends up matching Swin Transformer accuracy with pure convolutions. Worth reading even if you don’t use it: it reads as a controlled ablation of every ViT-era design choice.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Convolutional networks"
+    ]
+  },
+  {
+    "objectID": "lectures/03-cnn.html#a-small-cnn-end-to-end",
+    "href": "lectures/03-cnn.html#a-small-cnn-end-to-end",
+    "title": "3 · Convolutional networks",
+    "section": "A small CNN, end-to-end",
+    "text": "A small CNN, end-to-end\nThe following compiles under PyTorch 2.x. It defines a small CIFAR-style classifier and runs one training step on a synthetic batch so you can verify the shapes before plugging in a real DataLoader.\n# Treating this as: teaching script. Rigor calibrated accordingly.\n\nfrom __future__ import annotations\n\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n\nclass ConvBlock(nn.Module):\n    \"\"\"3x3 conv -&gt; BatchNorm -&gt; ReLU, keeping spatial size.\"\"\"\n\n    def __init__(self, c_in: int, c_out: int) -&gt; None:\n        super().__init__()\n        self.conv = nn.Conv2d(c_in, c_out, kernel_size=3, padding=1, bias=False)\n        self.bn = nn.BatchNorm2d(c_out)\n\n    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:\n        return F.relu(self.bn(self.conv(x)), inplace=True)\n\n\nclass SmallCNN(nn.Module):\n    \"\"\"A LeNet-descended classifier for 3x32x32 inputs. ~250k params.\"\"\"\n\n    def __init__(self, num_classes: int = 10) -&gt; None:\n        super().__init__()\n        self.stem = ConvBlock(3, 32)\n        self.stage1 = nn.Sequential(ConvBlock(32, 32), nn.MaxPool2d(2))   # 32 -&gt; 16\n        self.stage2 = nn.Sequential(ConvBlock(32, 64), ConvBlock(64, 64),\n                                    nn.MaxPool2d(2))                       # 16 -&gt; 8\n        self.stage3 = nn.Sequential(ConvBlock(64, 128), ConvBlock(128, 128),\n                                    nn.AdaptiveAvgPool2d(1))               # 8 -&gt; 1\n        self.head = nn.Linear(128, num_classes)\n\n    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:\n        x = self.stem(x)\n        x = self.stage1(x)\n        x = self.stage2(x)\n        x = self.stage3(x)\n        return self.head(x.flatten(1))\n\n\ndef one_training_step() -&gt; float:\n    torch.manual_seed(0)\n    device = \"cuda\" if torch.cuda.is_available() else \"cpu\"\n    model = SmallCNN(num_classes=10).to(device)\n    optim = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=1e-4)\n\n    # One synthetic CIFAR-shaped batch\n    x = torch.randn(64, 3, 32, 32, device=device)\n    y = torch.randint(0, 10, (64,), device=device)\n\n    model.train()\n    optim.zero_grad(set_to_none=True)\n    logits = model(x)\n    loss = F.cross_entropy(logits, y)\n    loss.backward()\n    optim.step()\n    return loss.item()\n\n\nif __name__ == \"__main__\":\n    print(f\"loss after one step: {one_training_step():.4f}\")\nA few things to notice in the code that match the architectural lineage above:\n\nbias=False on the conv followed by BatchNorm2d — the batch norm’s \\beta absorbs the bias, so an explicit bias on the conv is redundant parameters. Standard idiom.\nAdaptiveAvgPool2d(1) collapses spatial dimensions to 1×1 regardless of input size. The classifier head is then a single Linear(128, 10) on the pooled vector. This is why the model accepts any input size \\ge some minimum — the global pool washes out the spatial dimension.\nDoubling channels at each spatial downsample (32 → 64 → 128) is the VGG scaling rule, which still holds.\n\nFor the real training loop, swap the synthetic batch for torchvision.datasets.CIFAR10 with standard augmentation (random crop with 4-pixel padding, random horizontal flip, per-channel normalisation) and iterate for ~100 epochs with cosine learning-rate decay. Those practical details are the subject of Lecture 5.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Convolutional networks"
+    ]
+  },
+  {
+    "objectID": "lectures/03-cnn.html#when-convolutions-are-still-the-right-answer-in-2026",
+    "href": "lectures/03-cnn.html#when-convolutions-are-still-the-right-answer-in-2026",
+    "title": "3 · Convolutional networks",
+    "section": "When convolutions are still the right answer in 2026",
+    "text": "When convolutions are still the right answer in 2026\nVision Transformers (Dosovitskiy et al., 2021, ICLR arXiv:2010.11929) now dominate the large-pretrain-then-finetune regime; MLP-Mixer (Tolstikhin et al., 2021, NeurIPS arXiv:2105.01601) showed that even attention is not strictly necessary at scale. But CNNs have not been retired. The honest scope:\n\nSmall datasets trained from scratch (tens of thousands of images, no large pretrained backbone available): a ResNet-50 or EfficientNet-B0 still beats a from-scratch ViT, often by 5–10 top-1 points. The convolutional inductive bias is worth real data.\nHigh-resolution inputs with limited memory: CNNs scale linearly with pixels; ViT scales quadratically with the number of patches. For 2048×2048 satellite tiles, CNN is the pragmatic answer unless you have hierarchical attention (Swin, Liu et al., 2021, ICCV arXiv:2103.14030).\nLatency-constrained edge deployment: MobileNet-v3 and EfficientNet-Lite compile to specialised NPU kernels; small ViTs are a more recent and less mature deployment target.\nEverything else, with a pretrained model available: ConvNeXt-v2, Swin-v2, or a ViT fine-tune are all strong defaults. The gap between them is smaller than the gap to any from-scratch choice.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Convolutional networks"
+    ]
+  },
+  {
+    "objectID": "lectures/03-cnn.html#honest-caveats",
+    "href": "lectures/03-cnn.html#honest-caveats",
+    "title": "3 · Convolutional networks",
+    "section": "Honest caveats",
+    "text": "Honest caveats\nThree things the pedagogical story smooths over:\n\nEquivariance is nominal, not literal. Strided convolutions and pooling break exact translation equivariance; so does any padding scheme other than circular. The “convnets are equivariant” claim is accurate for the single-layer, infinite-input ideal and approximate for every real network. Zhang (2019, ICML arXiv:1904.11486) is the canonical measurement of how much is lost.\nBatch norm interacts badly with distribution shift. The running statistics tracked at training time can be wrong at inference when the input distribution shifts. For medical or satellite imagery where the inference distribution differs from training (new scanners, new sensors), test-time adaptation of batch norm statistics is often necessary. Group norm sidesteps this.\n“CNNs are sample-efficient” is a claim about standard ImageNet-scale, not a theorem. With enough pretraining data, ViTs close the gap entirely. The sample-efficiency argument is really about where the data vs compute budget sits — not a universal ranking.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · Convolutional networks"
+    ]
+  },
+  {
+    "objectID": "lectures/03-cnn.html#references",
+    "href": "lectures/03-cnn.html#references",
+    "title": "3 · Convolutional networks",
+    "section": "References",
+    "text": "References\n\nLeCun, Y., Bottou, L., Bengio, Y. & Haffner, P. (1998). “Gradient-based learning applied to document recognition.” Proceedings of the IEEE, 86(11):2278–2324. [canonical]\nKrizhevsky, A., Sutskever, I. & Hinton, G. E. (2012). “ImageNet classification with deep convolutional neural networks.” NeurIPS. [canonical]\nSimonyan, K. & Zisserman, A. (2015). “Very deep convolutional networks for large-scale image recognition.” ICLR. arXiv:1409.1556. [canonical]\nSzegedy, C. et al. (2015). “Going deeper with convolutions.” CVPR. arXiv:1409.4842. [canonical]\nHe, K., Zhang, X., Ren, S. & Sun, J. (2016). “Deep residual learning for image recognition.” CVPR. arXiv:1512.03385. [canonical]\nIoffe, S. & Szegedy, C. (2015). “Batch normalization: Accelerating deep network training by reducing internal covariate shift.” ICML. arXiv:1502.03167. [canonical]\nTan, M. & Le, Q. V. (2019). “EfficientNet: Rethinking model scaling for convolutional neural networks.” ICML. arXiv:1905.11946. [canonical]\nLiu, Z. et al. (2022). “A ConvNet for the 2020s” (ConvNeXt). CVPR. arXiv:2201.03545. [canonical]\nDosovitskiy, A. et al. (2021). “An image is worth 16x16 words: Transformers for image recognition at scale.” ICLR. arXiv:2010.11929. [canonical]\nPyTorch documentation. torch.nn.Conv2d, torch.nn.BatchNorm2d. https://pytorch.org/docs/stable/nn.html.",
     "crumbs": [
       "Overview",
       "Lectures",
@@ -618,7 +798,7 @@
     "href": "lectures/03-cnn.html#next",
     "title": "3 · Convolutional networks",
     "section": "Next",
-    "text": "Next\n→ Lecture 4 · Transformers",
+    "text": "Next\n→ Lecture 4 · Transformers — attention, positional encodings, and the architecture that currently dominates language and is competitive in vision.",
     "crumbs": [
       "Overview",
       "Lectures",

@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="The actual training recipe: AdamW vs SGD vs Lion, cosine-with-warmup schedules, weight decay and dropout and augmentation, batch vs layer vs group norm, mixed-precision with bf16, gradient clipping, and the common failure modes with their fixes.">
 
 <title>5 · Training in practice – Deep Learning — AIRINA Labs</title>
 <style>
@@ -117,6 +118,49 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <style>html{ scroll-behavior: smooth; }</style>
 
+  <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.js"></script>
+  <script>document.addEventListener("DOMContentLoaded", function () {
+ var mathElements = document.getElementsByClassName("math");
+ var macros = [];
+ for (var i = 0; i < mathElements.length; i++) {
+  var texText = mathElements[i].firstChild;
+  if (mathElements[i].tagName == "SPAN") {
+   katex.render(texText.data, mathElements[i], {
+    displayMode: mathElements[i].classList.contains('display'),
+    throwOnError: false,
+    macros: macros,
+    fleqn: false
+   });
+}}});
+  </script>
+  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@latest/dist/katex.min.css">
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
 
 <link rel="stylesheet" href="../assets/styles.css">
 </head>
@@ -492,13 +536,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#optimizers" id="toc-optimizers" class="nav-link active" data-scroll-target="#optimizers">Optimizers</a></li>
+  <li><a href="#what-youll-get-from-this-lecture" id="toc-what-youll-get-from-this-lecture" class="nav-link active" data-scroll-target="#what-youll-get-from-this-lecture">What you’ll get from this lecture</a></li>
+  <li><a href="#optimizers" id="toc-optimizers" class="nav-link" data-scroll-target="#optimizers">Optimizers</a></li>
   <li><a href="#learning-rate-schedules" id="toc-learning-rate-schedules" class="nav-link" data-scroll-target="#learning-rate-schedules">Learning-rate schedules</a></li>
   <li><a href="#regularisation" id="toc-regularisation" class="nav-link" data-scroll-target="#regularisation">Regularisation</a></li>
+  <li><a href="#normalisation" id="toc-normalisation" class="nav-link" data-scroll-target="#normalisation">Normalisation</a></li>
   <li><a href="#mixed-precision-training" id="toc-mixed-precision-training" class="nav-link" data-scroll-target="#mixed-precision-training">Mixed-precision training</a></li>
   <li><a href="#gradient-clipping" id="toc-gradient-clipping" class="nav-link" data-scroll-target="#gradient-clipping">Gradient clipping</a></li>
-  <li><a href="#monitoring-that-matters" id="toc-monitoring-that-matters" class="nav-link" data-scroll-target="#monitoring-that-matters">Monitoring that matters</a></li>
+  <li><a href="#gradient-accumulation" id="toc-gradient-accumulation" class="nav-link" data-scroll-target="#gradient-accumulation">Gradient accumulation</a></li>
+  <li><a href="#four-failure-modes-and-their-fixes" id="toc-four-failure-modes-and-their-fixes" class="nav-link" data-scroll-target="#four-failure-modes-and-their-fixes">Four failure modes and their fixes</a></li>
   <li><a href="#the-pipeline-that-works" id="toc-the-pipeline-that-works" class="nav-link" data-scroll-target="#the-pipeline-that-works">The pipeline that works</a></li>
+  <li><a href="#honest-caveats" id="toc-honest-caveats" class="nav-link" data-scroll-target="#honest-caveats">Honest caveats</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   <li><a href="#return" id="toc-return" class="nav-link" data-scroll-target="#return">Return</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/AIRINA-Labs/deep-learning/edit/main/lectures/05-training-practice.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/AIRINA-Labs/deep-learning/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
@@ -510,9 +559,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../lectures/01-ml-to-dl.html">Lectures</a></li><li class="breadcrumb-item"><a href="../lectures/05-training-practice.html">5 · Training in practice</a></li></ol></nav>
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">5 · Training in practice</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">Optimizers, scheduling, regularisation, mixed precision — what tutorials skip</p>
+<p class="subtitle lead">Optimizers, schedules, regularisation, mixed precision — what tutorials skip</p>
 </div>
 
+<div>
+  <div class="description">
+    The actual training recipe: AdamW vs SGD vs Lion, cosine-with-warmup schedules, weight decay and dropout and augmentation, batch vs layer vs group norm, mixed-precision with bf16, gradient clipping, and the common failure modes with their fixes.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -527,129 +581,193 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Status
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Draft outline — expanding each section.</p>
-</div>
-</div>
+<section id="what-youll-get-from-this-lecture" class="level2">
+<h2 class="anchored" data-anchor-id="what-youll-get-from-this-lecture">What you’ll get from this lecture</h2>
+<p>By the end of this page you’ll be able to:</p>
+<ul>
+<li>Pick an optimizer and a learning-rate schedule for a new task, and justify the choice against SGD+momentum, AdamW, and Lion.</li>
+<li>Apply the regularisation stack — weight decay, dropout, augmentation, label smoothing, early stopping — in the order that matters.</li>
+<li>Choose between batch norm, layer norm, and group norm from the structure of the data and the model.</li>
+<li>Turn on mixed-precision training correctly (bf16 preferred over fp16+scaler), gradient clipping, and gradient accumulation — and diagnose the four failure modes that account for most training bugs.</li>
+</ul>
+</section>
 <section id="optimizers" class="level2">
 <h2 class="anchored" data-anchor-id="optimizers">Optimizers</h2>
-<table class="caption-top table">
-<colgroup>
-<col style="width: 50%">
-<col style="width: 50%">
-</colgroup>
-<thead>
-<tr class="header">
-<th>Optimizer</th>
-<th>When to use</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><strong>SGD + momentum</strong></td>
-<td>Vision CNNs trained from scratch; still SOTA on many benchmarks with the right schedule</td>
-</tr>
-<tr class="even">
-<td><strong>Adam / AdamW</strong></td>
-<td>Everything else. Default. AdamW (Adam with decoupled weight decay) is strictly better than Adam</td>
-</tr>
-<tr class="odd">
-<td><strong>RMSprop</strong></td>
-<td>RNNs historically; rarely needed now</td>
-</tr>
-<tr class="even">
-<td><strong>LAMB / Lion / Shampoo</strong></td>
-<td>Billion-parameter models with specific needs</td>
-</tr>
-</tbody>
-</table>
-<p>Default: AdamW with <code>lr=3e-4</code> and <code>weight_decay=0.01</code>. Tune from there.</p>
+<p>Three modern defaults, with the regime where each wins.</p>
+<p><strong>SGD with momentum.</strong> <span class="math display">
+v_{t+1} = \mu \, v_t + \nabla_\theta \mathcal{L}(\theta_t), \qquad \theta_{t+1} = \theta_t - \eta \, v_{t+1}.
+</span> Momentum <span class="math inline">\mu = 0.9</span> is the standard choice. SGD+momentum is still the state-of-the-art optimizer for training vision CNNs from scratch on ImageNet-scale datasets with step-decay schedules — ResNet, EfficientNet, and ConvNeXt papers all use it. The empirical case for SGD on vision is that it generalises better than Adam on large-batch, from-scratch classification; the proposed explanation involves implicit regularisation toward flatter minima (Wilson et al., 2017, <em>NeurIPS</em> arXiv:1705.08292), though the full theory is unsettled.</p>
+<p><strong>Adam</strong> (Kingma &amp; Ba, 2015, <em>ICLR</em> arXiv:1412.6980). Tracks first and second raw moments of the gradient per parameter and rescales the step: <span class="math display">
+m_{t+1} = \beta_1 m_t + (1 - \beta_1) g_t, \qquad v_{t+1} = \beta_2 v_t + (1 - \beta_2) g_t^2,
+</span> <span class="math display">
+\hat{m}_{t+1} = \frac{m_{t+1}}{1 - \beta_1^{t+1}}, \quad \hat{v}_{t+1} = \frac{v_{t+1}}{1 - \beta_2^{t+1}}, \qquad \theta_{t+1} = \theta_t - \eta \frac{\hat{m}_{t+1}}{\sqrt{\hat{v}_{t+1}} + \varepsilon}.
+</span> Bias correction on <span class="math inline">m</span> and <span class="math inline">v</span> fixes the fact that at <span class="math inline">t=0</span> the running averages start from zero. Default <span class="math inline">(\beta_1, \beta_2, \varepsilon) = (0.9, 0.999, 10^{-8})</span>.</p>
+<p><strong>AdamW</strong> (Loshchilov &amp; Hutter, 2019, <em>ICLR</em> arXiv:1711.05101). The fix that mattered. Standard Adam implementations bolt weight decay onto the gradient <em>before</em> the moment estimates, which couples weight decay to the adaptive scaling — small-gradient parameters get effectively less regularisation. AdamW decouples weight decay and applies it directly to the parameters: <span class="math display">
+\theta_{t+1} = \theta_t - \eta \left( \frac{\hat{m}_{t+1}}{\sqrt{\hat{v}_{t+1}} + \varepsilon} + \lambda \theta_t \right).
+</span> For transformers and most non-vision tasks, AdamW is strictly better than Adam. Use it as the default.</p>
+<p><strong>Lion</strong> (Chen et al., 2023, <em>NeurIPS</em> arXiv:2302.06675). Keeps only the sign of a momentum-smoothed gradient: <span class="math display">
+c_t = \beta_1 m_t + (1 - \beta_1) g_t, \qquad \theta_{t+1} = \theta_t - \eta \big( \text{sign}(c_t) + \lambda \theta_t \big), \qquad m_{t+1} = \beta_2 m_t + (1 - \beta_2) g_t.
+</span> Half the memory of AdamW (no <span class="math inline">v</span> state). Discovered by symbolic search on optimizer space. Matches or beats AdamW on many language and vision benchmarks at smaller or equal compute, but is sensitive to learning rate — use roughly <span class="math inline">3{\times}</span> smaller than you would for AdamW.</p>
+<p><strong>Practical recommendation.</strong> For transformer training (language, ViT, multimodal): AdamW with <span class="math inline">\eta = 3 \times 10^{-4}</span>, weight decay <span class="math inline">0.01</span> to <span class="math inline">0.1</span>, <span class="math inline">(\beta_1, \beta_2) = (0.9, 0.95)</span> at large scale (the smaller <span class="math inline">\beta_2</span> stabilises training; the Chinchilla-era standard). For vision CNNs trained from scratch: SGD+momentum with <span class="math inline">\eta = 0.1</span>, momentum <span class="math inline">0.9</span>, weight decay <span class="math inline">5 \times 10^{-4}</span>, step decay or cosine. Lion is worth trying when memory is the bottleneck.</p>
 </section>
 <section id="learning-rate-schedules" class="level2">
 <h2 class="anchored" data-anchor-id="learning-rate-schedules">Learning-rate schedules</h2>
-<p>Training with a constant learning rate is almost never optimal.</p>
-<ul>
-<li><strong>Linear warmup → cosine decay</strong>: the modern default for transformers.</li>
-<li><strong>Step decay</strong>: still common in vision (ResNet-style training).</li>
-<li><strong>1-cycle</strong>: one triangular ramp up then down. Often finds good solutions fast.</li>
-<li><strong>ReduceLROnPlateau</strong>: adaptive, cuts LR when val loss stops improving.</li>
-</ul>
+<p>A constant learning rate wastes the start of training (gradients are large, you want small steps) and the end of training (loss is flat, you want tiny steps to fine-tune).</p>
+<p><strong>Cosine with linear warmup</strong> — the modern default for transformers. <span class="math display">
+\eta_t = \begin{cases}
+\eta_\text{max} \cdot t / T_\text{warm} &amp; t \le T_\text{warm} \\
+\eta_\text{min} + \tfrac{1}{2}(\eta_\text{max} - \eta_\text{min}) \big( 1 + \cos\!\big( \tfrac{(t - T_\text{warm}) \pi}{T_\text{total} - T_\text{warm}} \big) \big) &amp; t &gt; T_\text{warm}
+\end{cases}
+</span> Warmup is typically 1–10% of total steps. <span class="math inline">\eta_\text{min}</span> is 1–10% of <span class="math inline">\eta_\text{max}</span>. Introduced by Loshchilov &amp; Hutter (2017, <em>ICLR</em> arXiv:1608.03983, SGDR); near-universal in LLM training.</p>
+<p><strong>Step decay.</strong> Multiply by 0.1 at scheduled epochs (30, 60, 90 is the ImageNet ResNet default). Still competitive in vision.</p>
+<p><strong>One-cycle</strong> (Smith, 2018, arXiv:1803.09820). A single triangular ramp up then down of the learning rate, usually combined with momentum ramping in the opposite direction. Good for short training budgets and reproducing <em>super-convergence</em> results on CIFAR-scale.</p>
+<p><strong>Cyclical learning rates</strong> (Smith, 2017, <em>WACV</em> arXiv:1506.01186). The underlying idea: periodically re-raise the learning rate to escape saddle points and sharp minima. Mostly subsumed by cosine with restarts in current practice.</p>
+<p><strong>ReduceLROnPlateau.</strong> Cut the learning rate when validation loss has not improved for <code>patience</code> epochs. The lazy option — useful when you do not have a known training budget, awkward otherwise.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch.optim.lr_scheduler <span class="im">import</span> CosineAnnealingLR, LinearLR, SequentialLR</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>warmup <span class="op">=</span> LinearLR(optimizer, start_factor<span class="op">=</span><span class="fl">0.01</span>, total_iters<span class="op">=</span><span class="dv">1000</span>)</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>decay <span class="op">=</span> CosineAnnealingLR(optimizer, T_max<span class="op">=</span>num_training_steps <span class="op">-</span> <span class="dv">1000</span>)</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>scheduler <span class="op">=</span> SequentialLR(optimizer, [warmup, decay], milestones<span class="op">=</span>[<span class="dv">1000</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>optim <span class="op">=</span> torch.optim.AdamW(model.parameters(), lr<span class="op">=</span><span class="fl">3e-4</span>, weight_decay<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>warmup_steps <span class="op">=</span> <span class="dv">1_000</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>total_steps <span class="op">=</span> <span class="dv">100_000</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>warmup <span class="op">=</span> LinearLR(optim, start_factor<span class="op">=</span><span class="fl">0.01</span>, end_factor<span class="op">=</span><span class="fl">1.0</span>, total_iters<span class="op">=</span>warmup_steps)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>decay <span class="op">=</span> CosineAnnealingLR(optim, T_max<span class="op">=</span>total_steps <span class="op">-</span> warmup_steps, eta_min<span class="op">=</span><span class="fl">3e-5</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>scheduler <span class="op">=</span> SequentialLR(optim, [warmup, decay], milestones<span class="op">=</span>[warmup_steps])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Call <code>scheduler.step()</code> once per optimizer step, not once per epoch. <code>SequentialLR</code> composes the two schedulers at the given milestone.</p>
 </section>
 <section id="regularisation" class="level2">
 <h2 class="anchored" data-anchor-id="regularisation">Regularisation</h2>
-<p>In rough order of impact:</p>
-<ol type="1">
-<li><strong>Weight decay</strong> (<code>AdamW(..., weight_decay=0.01)</code>). Almost free.</li>
-<li><strong>Dropout</strong> (<code>nn.Dropout(p=0.1 to 0.5)</code>). Standard between layers.</li>
-<li><strong>Data augmentation</strong>: for vision — random crops, flips, colour jitter. For text — back-translation, noisy embeddings.</li>
-<li><strong>Early stopping</strong>: monitor val loss, stop when it rises for <code>patience</code> epochs.</li>
-<li><strong>Stochastic depth</strong> / <strong>DropPath</strong>: random layer skipping. Used in deep transformers.</li>
-<li><strong>Label smoothing</strong>: softens target distributions. Good for classification with many classes.</li>
-</ol>
+<p>Ordered by typical impact per unit of effort.</p>
+<p><strong>Weight decay.</strong> Costs one line (<code>weight_decay=0.01</code>). Prefer AdamW over Adam so the decay is decoupled. For transformers, exclude bias and LayerNorm parameters from decay — these are not the parameters you want to shrink:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>decay_params, no_decay_params <span class="op">=</span> [], []</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, p <span class="kw">in</span> model.named_parameters():</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> p.requires_grad:</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>        (no_decay_params <span class="cf">if</span> p.ndim <span class="op">&lt;</span> <span class="dv">2</span> <span class="kw">or</span> <span class="st">"bias"</span> <span class="kw">in</span> name <span class="cf">else</span> decay_params).append(p)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>optim <span class="op">=</span> torch.optim.AdamW(</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    [{<span class="st">"params"</span>: decay_params, <span class="st">"weight_decay"</span>: <span class="fl">0.1</span>},</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>     {<span class="st">"params"</span>: no_decay_params, <span class="st">"weight_decay"</span>: <span class="fl">0.0</span>}],</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    lr<span class="op">=</span><span class="fl">3e-4</span>,</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>Dropout</strong> (Srivastava et al., 2014, <em>JMLR</em> 15:1929). Zero each activation with probability <span class="math inline">p</span> at training, scale the survivors by <span class="math inline">1/(1-p)</span>. Set between layers; <span class="math inline">p = 0.1</span> for transformer attention and FFN, <span class="math inline">p = 0.3</span>–<span class="math inline">0.5</span> for dense heads. In modern large-model training, dropout is often turned <em>off</em> — overfitting is not the bottleneck when data dwarfs parameters.</p>
+<p><strong>Data augmentation.</strong> Vision: <code>RandomResizedCrop</code>, <code>RandomHorizontalFlip</code>, colour jitter, <code>RandAugment</code> (Cubuk et al., 2020, <em>NeurIPSW</em> arXiv:1909.13719). <strong>Mixup</strong> (Zhang et al., 2018, <em>ICLR</em> arXiv:1710.09412) trains on convex combinations <span class="math inline">(\lambda x_i + (1-\lambda) x_j, \lambda y_i + (1-\lambda) y_j)</span> with <span class="math inline">\lambda \sim \text{Beta}(\alpha, \alpha)</span>. <strong>Cutout</strong> (DeVries &amp; Taylor, 2017, arXiv:1708.04552) blacks out a random patch. <strong>CutMix</strong> (Yun et al., 2019, <em>ICCV</em> arXiv:1905.04899) splices patches between images. Each buys 0.5–2 top-1 points on ImageNet-scale benchmarks.</p>
+<p><strong>Label smoothing</strong> (Szegedy et al., 2016, <em>CVPR</em> arXiv:1512.00567). Replace the one-hot target with <span class="math inline">(1 - \varepsilon) \mathbf{1}_y + \varepsilon / K</span>. Typically <span class="math inline">\varepsilon = 0.1</span>. Prevents the network from driving logits to <span class="math inline">\pm \infty</span> to fit one-hot targets, and typically improves calibration and robustness. Trivial to turn on: <code>F.cross_entropy(logits, targets, label_smoothing=0.1)</code>.</p>
+<p><strong>Early stopping.</strong> Track validation loss; when it stops improving, stop. The cheapest regulariser; the first one to try.</p>
+<p><strong>Stochastic depth / DropPath</strong> (Huang et al., 2016, <em>ECCV</em> arXiv:1603.09382). Skip whole residual blocks with probability growing with depth. Standard in deep ViT and ConvNeXt training.</p>
+</section>
+<section id="normalisation" class="level2">
+<h2 class="anchored" data-anchor-id="normalisation">Normalisation</h2>
+<p>Four variants that all normalise — subtract a mean, divide by a standard deviation, apply a learnable affine — but across different axes. For a tensor of shape <span class="math inline">[N, C, H, W]</span> (<span class="math inline">N</span> batch, <span class="math inline">C</span> channels, <span class="math inline">H W</span> spatial):</p>
+<ul>
+<li><strong>BatchNorm</strong> normalises across <span class="math inline">[N, H, W]</span> per channel. Needs large batches to estimate stable statistics; fails on batch size 1. Default for CNNs.</li>
+<li><strong>LayerNorm</strong> normalises across <span class="math inline">[C, H, W]</span> per sample. Batch-size-independent. Default for transformers and anywhere batch statistics are unreliable.</li>
+<li><strong>GroupNorm</strong> (Wu &amp; He, 2018, <em>ECCV</em> arXiv:1803.08494) normalises across <span class="math inline">[C/G, H, W]</span> per sample, splitting channels into <span class="math inline">G</span> groups. A middle ground — works with small batches, outperforms BatchNorm at batch size <span class="math inline">\le 8</span>. Standard for detection and segmentation where per-GPU batch is small.</li>
+<li><strong>InstanceNorm</strong> normalises across <span class="math inline">[H, W]</span> per sample per channel. Standard for style transfer; rarely useful elsewhere.</li>
+</ul>
+<p>RMSNorm (Zhang &amp; Sennrich, 2019, <em>NeurIPS</em> arXiv:1910.07467) drops the mean subtraction from LayerNorm — <span class="math inline">y = x / \sqrt{\text{mean}(x^2) + \varepsilon} \cdot \gamma</span> — and is standard in LLaMA-era LLMs. Marginally cheaper, no accuracy penalty.</p>
 </section>
 <section id="mixed-precision-training" class="level2">
 <h2 class="anchored" data-anchor-id="mixed-precision-training">Mixed-precision training</h2>
-<p>Training in fp16 (or bf16) is 2× faster and uses half the memory. Modern PyTorch makes this trivial:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch.cuda.amp <span class="im">import</span> autocast, GradScaler</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>scaler <span class="op">=</span> GradScaler()</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> x, y <span class="kw">in</span> train_loader:</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    optimizer.zero_grad()</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> autocast():</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>        pred <span class="op">=</span> model(x)</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> loss_fn(pred, y)</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    scaler.scale(loss).backward()</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    scaler.step(optimizer)</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    scaler.update()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>bf16 (Ampere+ GPUs) avoids the need for a loss scaler and is more stable than fp16.</p>
+<p>Default compute dtype should be bf16 on any GPU that supports it (Ampere and later: A100, H100, RTX 30xx/40xx/50xx; TPU v3+). bf16 has the same 8-bit exponent as fp32 and a 7-bit mantissa; fp16 has a 5-bit exponent and 10-bit mantissa. The wider exponent means bf16 does not underflow or overflow during gradient computation the way fp16 does — no loss scaler is required.</p>
+<p>Modern PyTorch idiom with <code>torch.amp.autocast</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch.amp <span class="im">import</span> autocast, GradScaler</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>device_type <span class="op">=</span> <span class="st">"cuda"</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>use_bf16 <span class="op">=</span> torch.cuda.is_bf16_supported()</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>amp_dtype <span class="op">=</span> torch.bfloat16 <span class="cf">if</span> use_bf16 <span class="cf">else</span> torch.float16</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>scaler <span class="op">=</span> GradScaler(device_type, enabled<span class="op">=</span><span class="kw">not</span> use_bf16)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> x, y <span class="kw">in</span> train_loader:</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    x, y <span class="op">=</span> x.to(device_type), y.to(device_type)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    optim.zero_grad(set_to_none<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> autocast(device_type<span class="op">=</span>device_type, dtype<span class="op">=</span>amp_dtype):</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>        logits <span class="op">=</span> model(x)</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> F.cross_entropy(logits, y)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> use_bf16:</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>        loss.backward()</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>        optim.step()</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>        scaler.scale(loss).backward()</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>        scaler.unscale_(optim)</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm<span class="op">=</span><span class="fl">1.0</span>)</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>        scaler.step(optim)</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>        scaler.update()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The gradient scaler for fp16 multiplies the loss by a large constant before backward (to shift gradients into the representable range), then divides out before the step. For bf16, the scaler is disabled and the pattern collapses to a standard loop.</p>
+<p><strong>Verify the PyTorch API</strong> against <a href="https://pytorch.org/docs/stable/amp.html" class="uri">https://pytorch.org/docs/stable/amp.html</a>. The import path was historically <code>torch.cuda.amp</code>; the current stable alias is <code>torch.amp</code> with <code>device_type</code> as an argument, which generalises to ROCm and MPS backends.</p>
 </section>
 <section id="gradient-clipping" class="level2">
 <h2 class="anchored" data-anchor-id="gradient-clipping">Gradient clipping</h2>
-<p>For RNNs and transformers, gradients can explode. Clip them:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm<span class="op">=</span><span class="fl">1.0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Default <code>max_norm=1.0</code> is fine for most transformer training.</p>
+<p>Transformers and RNNs occasionally produce gradient norms that spike several orders of magnitude above baseline — often because of a bad batch, a numerical blow-up in attention, or a learning rate edge case. Clip:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm<span class="op">=</span><span class="fl">1.0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The function scales the full-parameter gradient so that its L2 norm is at most <code>max_norm</code>. Called <em>after</em> backward, <em>before</em> <code>optim.step()</code>. Standard <code>max_norm=1.0</code> for transformer training; CNN training usually works without clipping.</p>
+<p>With mixed precision, call <code>scaler.unscale_(optim)</code> first so the clip operates on the true (not loss-scaled) gradient norm. See the loop above.</p>
 </section>
-<section id="monitoring-that-matters" class="level2">
-<h2 class="anchored" data-anchor-id="monitoring-that-matters">Monitoring that matters</h2>
-<p>Log, at least:</p>
-<ul>
-<li><strong>Training loss</strong> (per step or per epoch — per step is more useful for debugging).</li>
-<li><strong>Validation loss</strong> (per epoch).</li>
-<li><strong>Gradient norm</strong> per step — spikes mean your LR is too high or your inputs have outliers.</li>
-<li><strong>Parameter norm</strong> per layer — exploding parameters mean weight decay is too low.</li>
-<li><strong>Learning rate</strong> — sanity check that your schedule is doing what you think.</li>
-</ul>
-<p>If you only log one number, log validation loss. If you log two, add gradient norm.</p>
+<section id="gradient-accumulation" class="level2">
+<h2 class="anchored" data-anchor-id="gradient-accumulation">Gradient accumulation</h2>
+<p>When the batch you want does not fit in memory: run <span class="math inline">k</span> forward-backward passes with <span class="math inline">k</span>-times-smaller micro-batches, accumulating gradients without stepping, then step once. The effective batch is the sum.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>accum_steps <span class="op">=</span> <span class="dv">4</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>optim.zero_grad(set_to_none<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, (x, y) <span class="kw">in</span> <span class="bu">enumerate</span>(train_loader):</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> autocast(device_type<span class="op">=</span><span class="st">"cuda"</span>, dtype<span class="op">=</span>torch.bfloat16):</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> F.cross_entropy(model(x), y) <span class="op">/</span> accum_steps</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    loss.backward()</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (i <span class="op">+</span> <span class="dv">1</span>) <span class="op">%</span> accum_steps <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>        optim.step()</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>        optim.zero_grad(set_to_none<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The <code>/accum_steps</code> scaling is to match the gradient magnitude of a true-size batch (where loss is averaged over examples). Note that batch-norm statistics remain computed over the micro-batch — gradient accumulation does not fix small-batch batch-norm pathology; switch to layer or group norm if that is the issue.</p>
+</section>
+<section id="four-failure-modes-and-their-fixes" class="level2">
+<h2 class="anchored" data-anchor-id="four-failure-modes-and-their-fixes">Four failure modes and their fixes</h2>
+<p>Common training bugs, with the symptoms that distinguish them.</p>
+<p><strong>Loss stuck at <span class="math inline">\log(K)</span></strong> (where <span class="math inline">K</span> is the number of classes, for cross-entropy). The network is outputting uniform distributions. Possible causes: learning rate too low, bad initialisation (dead ReLUs), data pipeline returning constant labels, or logits clamped somewhere. Check the gradient norm: if it is near zero, no signal is reaching the parameters.</p>
+<p><strong>Loss diverges to NaN.</strong> Numerical overflow. Common causes: learning rate too high; fp16 without a gradient scaler; softmax on unbounded logits (the <code>-inf</code> in a causal mask collides with another <code>-inf</code>); division by a running statistic that collapsed to zero. First response: switch to bf16 or lower the learning rate by 10x. Second response: look at where the first NaN appears (<code>torch.autograd.set_detect_anomaly(True)</code> is a slow but useful diagnostic).</p>
+<p><strong>Train loss drops, validation loss rises.</strong> Classical overfitting. Add regularisation — weight decay, dropout, augmentation — in that order. If nothing works and the gap keeps widening, data size is the bottleneck and no regulariser will save you.</p>
+<p><strong>Train and val both plateau well above zero.</strong> Underfitting. The model is not capable of fitting the data. Increase capacity (width and depth), or revisit whether the optimizer and schedule actually reached a stable regime. Check that the learning rate schedule is doing what you think — a common bug is a scheduler that silently stops stepping because it was stepped by epoch instead of by iteration.</p>
 </section>
 <section id="the-pipeline-that-works" class="level2">
 <h2 class="anchored" data-anchor-id="the-pipeline-that-works">The pipeline that works</h2>
+<p>Starting defaults for a new transformer training run:</p>
 <ol type="1">
-<li>Start with AdamW, lr=3e-4, weight_decay=0.01, batch size as large as fits.</li>
-<li>Add warmup for the first ~5% of steps.</li>
-<li>Add cosine decay.</li>
-<li>Enable mixed precision.</li>
-<li>Add gradient clipping at 1.0.</li>
-<li>Log train/val loss + gradient norm.</li>
+<li>AdamW with <span class="math inline">\eta = 3 \times 10^{-4}</span>, weight decay <span class="math inline">0.1</span> on linear weights and <span class="math inline">0</span> on biases + norms, <span class="math inline">(\beta_1, \beta_2) = (0.9, 0.95)</span>.</li>
+<li>Linear warmup for 1–5% of total steps, cosine decay to <span class="math inline">\eta_\text{min} = 3 \times 10^{-5}</span> over the remainder.</li>
+<li>bf16 autocast if the GPU supports it; otherwise fp16 with a gradient scaler.</li>
+<li>Gradient clipping at <code>max_norm=1.0</code>.</li>
+<li>Gradient accumulation to reach the desired effective batch.</li>
+<li>Log, every optimizer step: train loss, learning rate, gradient norm. Every epoch: validation loss, per-layer parameter norm, per-layer gradient norm.</li>
+<li>Early stopping with a checkpoint on the best validation loss.</li>
 </ol>
-<p>This recipe doesn’t overfit to any one paper or architecture. It’s the modern default.</p>
+<p>For from-scratch vision CNN training on ImageNet-scale, swap AdamW for SGD+momentum (lr 0.1, momentum 0.9, weight decay <span class="math inline">5 \times 10^{-4}</span>) with cosine or step decay, keep everything else.</p>
+</section>
+<section id="honest-caveats" class="level2">
+<h2 class="anchored" data-anchor-id="honest-caveats">Honest caveats</h2>
+<ul>
+<li><strong>Defaults are not laws.</strong> The recipe above is the current consensus; it is not optimal for every dataset, model, or hardware target. The usual pathologies are around batch size (large batch needs linear LR scaling and longer warmup; the Goyal et al.&nbsp;2017, arXiv:1706.02677 paper is the reference), learning rate (far too high is the second-most-common bug, after a broken data pipeline), and the interaction between weight decay and learning rate (the implicit regularisation depends on the product).</li>
+<li><strong>Reproducibility is not free.</strong> <code>torch.use_deterministic_algorithms(True)</code> costs performance, and some cuDNN kernels have no deterministic alternative. For the purpose of a paper, set seeds everywhere, log everything, run multiple seeds and report variance. For the purpose of production, set seeds and move on.</li>
+<li><strong>The best optimizer is often “use the one from the reference implementation.”</strong> When reproducing a result, match the optimizer, schedule, batch size, augmentation stack, and data loader. Changing the optimizer because you prefer it is a frequent source of unreproducible numbers.</li>
+</ul>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><strong>Kingma, D. P. &amp; Ba, J.</strong> (2015). “Adam: A method for stochastic optimization.” <em>ICLR</em>. arXiv:1412.6980. [canonical]</li>
+<li><strong>Loshchilov, I. &amp; Hutter, F.</strong> (2019). “Decoupled weight decay regularization” (AdamW). <em>ICLR</em>. arXiv:1711.05101. [canonical]</li>
+<li><strong>Loshchilov, I. &amp; Hutter, F.</strong> (2017). “SGDR: Stochastic gradient descent with warm restarts.” <em>ICLR</em>. arXiv:1608.03983. [canonical]</li>
+<li><strong>Smith, L. N.</strong> (2017). “Cyclical learning rates for training neural networks.” <em>WACV</em>. arXiv:1506.01186. [canonical]</li>
+<li><strong>Smith, L. N.</strong> (2018). “A disciplined approach to neural network hyper-parameters: Part 1 — learning rate, batch size, momentum, and weight decay.” arXiv:1803.09820. [canonical]</li>
+<li><strong>Chen, X. et al.</strong> (2023). “Symbolic discovery of optimization algorithms” (Lion). <em>NeurIPS</em>. arXiv:2302.06675. [canonical]</li>
+<li><strong>Wilson, A. C., Roelofs, R., Stern, M., Srebro, N. &amp; Recht, B.</strong> (2017). “The marginal value of adaptive gradient methods in machine learning.” <em>NeurIPS</em>. arXiv:1705.08292. [canonical]</li>
+<li><strong>Srivastava, N. et al.</strong> (2014). “Dropout: A simple way to prevent neural networks from overfitting.” <em>JMLR</em> 15:1929. [canonical]</li>
+<li><strong>Szegedy, C. et al.</strong> (2016). “Rethinking the Inception architecture for computer vision” (label smoothing). <em>CVPR</em>. arXiv:1512.00567. [canonical]</li>
+<li><strong>Zhang, H., Cisse, M., Dauphin, Y. N. &amp; Lopez-Paz, D.</strong> (2018). “mixup: Beyond empirical risk minimization.” <em>ICLR</em>. arXiv:1710.09412. [canonical]</li>
+<li><strong>Wu, Y. &amp; He, K.</strong> (2018). “Group normalization.” <em>ECCV</em>. arXiv:1803.08494. [canonical]</li>
+<li><strong>Zhang, B. &amp; Sennrich, R.</strong> (2019). “Root mean square layer normalization” (RMSNorm). <em>NeurIPS</em>. arXiv:1910.07467. [canonical]</li>
+<li><strong>Goyal, P. et al.</strong> (2017). “Accurate, large minibatch SGD: Training ImageNet in 1 hour.” arXiv:1706.02677. [canonical]</li>
+<li><strong>PyTorch documentation.</strong> <code>torch.amp</code>, <code>torch.optim.lr_scheduler</code>, <code>torch.nn.utils.clip_grad_norm_</code>. <a href="https://pytorch.org/docs/stable/" class="uri">https://pytorch.org/docs/stable/</a>.</li>
+</ul>
 </section>
 <section id="return" class="level2">
 <h2 class="anchored" data-anchor-id="return">Return</h2>
-<p>To <a href="../index.html">course home</a> · or try <a href="../labs/01-first-net.html">Lab 1 · First network on MNIST</a></p>
+<p>To <a href="../index.html">course home</a> · or try <a href="../labs/01-first-net.html">Lab 1 · First network on MNIST</a>.</p>
 
 
 <!-- -->
@@ -1244,111 +1362,247 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "5 · Training in practice"</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Optimizers, scheduling, regularisation, mixed precision — what tutorials skip"</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Status</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>Draft outline — expanding each section.</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## Optimizers</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Optimizer <span class="pp">|</span> When to use <span class="pp">|</span></span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **SGD + momentum** <span class="pp">|</span> Vision CNNs trained from scratch; still SOTA on many benchmarks with the right schedule <span class="pp">|</span></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **Adam / AdamW** <span class="pp">|</span> Everything else. Default. AdamW (Adam with decoupled weight decay) is strictly better than Adam <span class="pp">|</span></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **RMSprop** <span class="pp">|</span> RNNs historically; rarely needed now <span class="pp">|</span></span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> **LAMB / Lion / Shampoo** <span class="pp">|</span> Billion-parameter models with specific needs <span class="pp">|</span></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>Default: AdamW with <span class="in">`lr=3e-4`</span> and <span class="in">`weight_decay=0.01`</span>. Tune from there.</span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="fu">## Learning-rate schedules</span></span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>Training with a constant learning rate is almost never optimal.</span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Linear warmup → cosine decay**: the modern default for transformers.</span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Step decay**: still common in vision (ResNet-style training).</span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**1-cycle**: one triangular ramp up then down. Often finds good solutions fast.</span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**ReduceLROnPlateau**: adaptive, cuts LR when val loss stops improving.</span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch.optim.lr_scheduler <span class="im">import</span> CosineAnnealingLR, LinearLR, SequentialLR</span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>warmup <span class="op">=</span> LinearLR(optimizer, start_factor<span class="op">=</span><span class="fl">0.01</span>, total_iters<span class="op">=</span><span class="dv">1000</span>)</span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>decay <span class="op">=</span> CosineAnnealingLR(optimizer, T_max<span class="op">=</span>num_training_steps <span class="op">-</span> <span class="dv">1000</span>)</span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>scheduler <span class="op">=</span> SequentialLR(optimizer, [warmup, decay], milestones<span class="op">=</span>[<span class="dv">1000</span>])</span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a><span class="fu">## Regularisation</span></span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>In rough order of impact:</span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Weight decay** (<span class="in">`AdamW(..., weight_decay=0.01)`</span>). Almost free.</span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Dropout** (<span class="in">`nn.Dropout(p=0.1 to 0.5)`</span>). Standard between layers.</span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Data augmentation**: for vision — random crops, flips, colour jitter. For text — back-translation, noisy embeddings.</span>
-<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Early stopping**: monitor val loss, stop when it rises for <span class="in">`patience`</span> epochs.</span>
-<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>**Stochastic depth** / **DropPath**: random layer skipping. Used in deep transformers.</span>
-<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span>**Label smoothing**: softens target distributions. Good for classification with many classes.</span>
-<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="fu">## Mixed-precision training</span></span>
-<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a>Training in fp16 (or bf16) is 2× faster and uses half the memory. Modern PyTorch makes this trivial:</span>
-<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch.cuda.amp <span class="im">import</span> autocast, GradScaler</span>
-<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a>scaler <span class="op">=</span> GradScaler()</span>
-<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> x, y <span class="kw">in</span> train_loader:</span>
-<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>    optimizer.zero_grad()</span>
-<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> autocast():</span>
-<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a>        pred <span class="op">=</span> model(x)</span>
-<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> loss_fn(pred, y)</span>
-<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>    scaler.scale(loss).backward()</span>
-<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a>    scaler.step(optimizer)</span>
-<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a>    scaler.update()</span>
-<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a>bf16 (Ampere+ GPUs) avoids the need for a loss scaler and is more stable than fp16.</span>
-<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a><span class="fu">## Gradient clipping</span></span>
-<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a>For RNNs and transformers, gradients can explode. Clip them:</span>
-<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a>torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm<span class="op">=</span><span class="fl">1.0</span>)</span>
-<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-78"><a href="#cb4-78" aria-hidden="true" tabindex="-1"></a>Default <span class="in">`max_norm=1.0`</span> is fine for most transformer training.</span>
-<span id="cb4-79"><a href="#cb4-79" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-80"><a href="#cb4-80" aria-hidden="true" tabindex="-1"></a><span class="fu">## Monitoring that matters</span></span>
-<span id="cb4-81"><a href="#cb4-81" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-82"><a href="#cb4-82" aria-hidden="true" tabindex="-1"></a>Log, at least:</span>
-<span id="cb4-83"><a href="#cb4-83" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-84"><a href="#cb4-84" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Training loss** (per step or per epoch — per step is more useful for debugging).</span>
-<span id="cb4-85"><a href="#cb4-85" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Validation loss** (per epoch).</span>
-<span id="cb4-86"><a href="#cb4-86" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Gradient norm** per step — spikes mean your LR is too high or your inputs have outliers.</span>
-<span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Parameter norm** per layer — exploding parameters mean weight decay is too low.</span>
-<span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Learning rate** — sanity check that your schedule is doing what you think.</span>
-<span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a>If you only log one number, log validation loss. If you log two, add gradient norm.</span>
-<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a><span class="fu">## The pipeline that works</span></span>
-<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>Start with AdamW, lr=3e-4, weight_decay=0.01, batch size as large as fits.</span>
-<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Add warmup for the first ~5% of steps.</span>
-<span id="cb4-96"><a href="#cb4-96" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>Add cosine decay.</span>
-<span id="cb4-97"><a href="#cb4-97" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>Enable mixed precision.</span>
-<span id="cb4-98"><a href="#cb4-98" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>Add gradient clipping at 1.0.</span>
-<span id="cb4-99"><a href="#cb4-99" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span>Log train/val loss + gradient norm.</span>
-<span id="cb4-100"><a href="#cb4-100" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-101"><a href="#cb4-101" aria-hidden="true" tabindex="-1"></a>This recipe doesn't overfit to any one paper or architecture. It's the modern default.</span>
-<span id="cb4-102"><a href="#cb4-102" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-103"><a href="#cb4-103" aria-hidden="true" tabindex="-1"></a><span class="fu">## Return</span></span>
-<span id="cb4-104"><a href="#cb4-104" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-105"><a href="#cb4-105" aria-hidden="true" tabindex="-1"></a>To <span class="co">[</span><span class="ot">course home</span><span class="co">](../index.qmd)</span> · or try <span class="co">[</span><span class="ot">Lab 1 · First network on MNIST</span><span class="co">](../labs/01-first-net.qmd)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "5 · Training in practice"</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Optimizers, schedules, regularisation, mixed precision — what tutorials skip"</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> "The actual training recipe: AdamW vs SGD vs Lion, cosine-with-warmup schedules, weight decay and dropout and augmentation, batch vs layer vs group norm, mixed-precision with bf16, gradient clipping, and the common failure modes with their fixes."</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## What you'll get from this lecture</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>By the end of this page you'll be able to:</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Pick an optimizer and a learning-rate schedule for a new task, and justify the choice against SGD+momentum, AdamW, and Lion.</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Apply the regularisation stack — weight decay, dropout, augmentation, label smoothing, early stopping — in the order that matters.</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Choose between batch norm, layer norm, and group norm from the structure of the data and the model.</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Turn on mixed-precision training correctly (bf16 preferred over fp16+scaler), gradient clipping, and gradient accumulation — and diagnose the four failure modes that account for most training bugs.</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="fu">## Optimizers</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>Three modern defaults, with the regime where each wins.</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>**SGD with momentum.**</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>v_{t+1} = \mu \, v_t + \nabla_\theta \mathcal{L}(\theta_t), \qquad \theta_{t+1} = \theta_t - \eta \, v_{t+1}.</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>Momentum $\mu = 0.9$ is the standard choice. SGD+momentum is still the state-of-the-art optimizer for training vision CNNs from scratch on ImageNet-scale datasets with step-decay schedules — ResNet, EfficientNet, and ConvNeXt papers all use it. The empirical case for SGD on vision is that it generalises better than Adam on large-batch, from-scratch classification; the proposed explanation involves implicit regularisation toward flatter minima (Wilson et al., 2017, *NeurIPS* arXiv:1705.08292), though the full theory is unsettled.</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>**Adam** (Kingma &amp; Ba, 2015, *ICLR* arXiv:1412.6980). Tracks first and second raw moments of the gradient per parameter and rescales the step:</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>m_{t+1} = \beta_1 m_t + (1 - \beta_1) g_t, \qquad v_{t+1} = \beta_2 v_t + (1 - \beta_2) g_t^2,</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>\hat{m}_{t+1} = \frac{m_{t+1}}{1 - \beta_1^{t+1}}, \quad \hat{v}_{t+1} = \frac{v_{t+1}}{1 - \beta_2^{t+1}}, \qquad \theta_{t+1} = \theta_t - \eta \frac{\hat{m}_{t+1}}{\sqrt{\hat{v}_{t+1}} + \varepsilon}.</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>Bias correction on $m$ and $v$ fixes the fact that at $t=0$ the running averages start from zero. Default $(\beta_1, \beta_2, \varepsilon) = (0.9, 0.999, 10^{-8})$.</span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>**AdamW** (Loshchilov &amp; Hutter, 2019, *ICLR* arXiv:1711.05101). The fix that mattered. Standard Adam implementations bolt weight decay onto the gradient *before* the moment estimates, which couples weight decay to the adaptive scaling — small-gradient parameters get effectively less regularisation. AdamW decouples weight decay and applies it directly to the parameters:</span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>\theta_{t+1} = \theta_t - \eta \left( \frac{\hat{m}_{t+1}}{\sqrt{\hat{v}_{t+1}} + \varepsilon} + \lambda \theta_t \right).</span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a>For transformers and most non-vision tasks, AdamW is strictly better than Adam. Use it as the default.</span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a>**Lion** (Chen et al., 2023, *NeurIPS* arXiv:2302.06675). Keeps only the sign of a momentum-smoothed gradient:</span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a>c_t = \beta_1 m_t + (1 - \beta_1) g_t, \qquad \theta_{t+1} = \theta_t - \eta \big( \text{sign}(c_t) + \lambda \theta_t \big), \qquad m_{t+1} = \beta_2 m_t + (1 - \beta_2) g_t.</span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a>Half the memory of AdamW (no $v$ state). Discovered by symbolic search on optimizer space. Matches or beats AdamW on many language and vision benchmarks at smaller or equal compute, but is sensitive to learning rate — use roughly $3{\times}$ smaller than you would for AdamW.</span>
+<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a>**Practical recommendation.** For transformer training (language, ViT, multimodal): AdamW with $\eta = 3 \times 10^{-4}$, weight decay $0.01$ to $0.1$, $(\beta_1, \beta_2) = (0.9, 0.95)$ at large scale (the smaller $\beta_2$ stabilises training; the Chinchilla-era standard). For vision CNNs trained from scratch: SGD+momentum with $\eta = 0.1$, momentum $0.9$, weight decay $5 \times 10^{-4}$, step decay or cosine. Lion is worth trying when memory is the bottleneck.</span>
+<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a><span class="fu">## Learning-rate schedules</span></span>
+<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a>A constant learning rate wastes the start of training (gradients are large, you want small steps) and the end of training (loss is flat, you want tiny steps to fine-tune).</span>
+<span id="cb6-52"><a href="#cb6-52" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-53"><a href="#cb6-53" aria-hidden="true" tabindex="-1"></a>**Cosine with linear warmup** — the modern default for transformers.</span>
+<span id="cb6-54"><a href="#cb6-54" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-55"><a href="#cb6-55" aria-hidden="true" tabindex="-1"></a>\eta_t = \begin{cases}</span>
+<span id="cb6-56"><a href="#cb6-56" aria-hidden="true" tabindex="-1"></a>\eta_\text{max} \cdot t / T_\text{warm} &amp; t \le T_\text{warm} <span class="sc">\\</span></span>
+<span id="cb6-57"><a href="#cb6-57" aria-hidden="true" tabindex="-1"></a>\eta_\text{min} + \tfrac{1}{2}(\eta_\text{max} - \eta_\text{min}) \big( 1 + \cos<span class="sc">\!</span>\big( \tfrac{(t - T_\text{warm}) \pi}{T_\text{total} - T_\text{warm}} \big) \big) &amp; t &gt; T_\text{warm}</span>
+<span id="cb6-58"><a href="#cb6-58" aria-hidden="true" tabindex="-1"></a>\end{cases}</span>
+<span id="cb6-59"><a href="#cb6-59" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb6-60"><a href="#cb6-60" aria-hidden="true" tabindex="-1"></a>Warmup is typically 1–10% of total steps. $\eta_\text{min}$ is 1–10% of $\eta_\text{max}$. Introduced by Loshchilov &amp; Hutter (2017, *ICLR* arXiv:1608.03983, SGDR); near-universal in LLM training.</span>
+<span id="cb6-61"><a href="#cb6-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-62"><a href="#cb6-62" aria-hidden="true" tabindex="-1"></a>**Step decay.** Multiply by 0.1 at scheduled epochs (30, 60, 90 is the ImageNet ResNet default). Still competitive in vision.</span>
+<span id="cb6-63"><a href="#cb6-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-64"><a href="#cb6-64" aria-hidden="true" tabindex="-1"></a>**One-cycle** (Smith, 2018, arXiv:1803.09820). A single triangular ramp up then down of the learning rate, usually combined with momentum ramping in the opposite direction. Good for short training budgets and reproducing *super-convergence* results on CIFAR-scale.</span>
+<span id="cb6-65"><a href="#cb6-65" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-66"><a href="#cb6-66" aria-hidden="true" tabindex="-1"></a>**Cyclical learning rates** (Smith, 2017, *WACV* arXiv:1506.01186). The underlying idea: periodically re-raise the learning rate to escape saddle points and sharp minima. Mostly subsumed by cosine with restarts in current practice.</span>
+<span id="cb6-67"><a href="#cb6-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-68"><a href="#cb6-68" aria-hidden="true" tabindex="-1"></a>**ReduceLROnPlateau.** Cut the learning rate when validation loss has not improved for <span class="in">`patience`</span> epochs. The lazy option — useful when you do not have a known training budget, awkward otherwise.</span>
+<span id="cb6-69"><a href="#cb6-69" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-70"><a href="#cb6-70" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb6-71"><a href="#cb6-71" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch.optim.lr_scheduler <span class="im">import</span> CosineAnnealingLR, LinearLR, SequentialLR</span>
+<span id="cb6-72"><a href="#cb6-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-73"><a href="#cb6-73" aria-hidden="true" tabindex="-1"></a>optim <span class="op">=</span> torch.optim.AdamW(model.parameters(), lr<span class="op">=</span><span class="fl">3e-4</span>, weight_decay<span class="op">=</span><span class="fl">0.01</span>)</span>
+<span id="cb6-74"><a href="#cb6-74" aria-hidden="true" tabindex="-1"></a>warmup_steps <span class="op">=</span> <span class="dv">1_000</span></span>
+<span id="cb6-75"><a href="#cb6-75" aria-hidden="true" tabindex="-1"></a>total_steps <span class="op">=</span> <span class="dv">100_000</span></span>
+<span id="cb6-76"><a href="#cb6-76" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-77"><a href="#cb6-77" aria-hidden="true" tabindex="-1"></a>warmup <span class="op">=</span> LinearLR(optim, start_factor<span class="op">=</span><span class="fl">0.01</span>, end_factor<span class="op">=</span><span class="fl">1.0</span>, total_iters<span class="op">=</span>warmup_steps)</span>
+<span id="cb6-78"><a href="#cb6-78" aria-hidden="true" tabindex="-1"></a>decay <span class="op">=</span> CosineAnnealingLR(optim, T_max<span class="op">=</span>total_steps <span class="op">-</span> warmup_steps, eta_min<span class="op">=</span><span class="fl">3e-5</span>)</span>
+<span id="cb6-79"><a href="#cb6-79" aria-hidden="true" tabindex="-1"></a>scheduler <span class="op">=</span> SequentialLR(optim, [warmup, decay], milestones<span class="op">=</span>[warmup_steps])</span>
+<span id="cb6-80"><a href="#cb6-80" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-81"><a href="#cb6-81" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-82"><a href="#cb6-82" aria-hidden="true" tabindex="-1"></a>Call <span class="in">`scheduler.step()`</span> once per optimizer step, not once per epoch. <span class="in">`SequentialLR`</span> composes the two schedulers at the given milestone.</span>
+<span id="cb6-83"><a href="#cb6-83" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-84"><a href="#cb6-84" aria-hidden="true" tabindex="-1"></a><span class="fu">## Regularisation</span></span>
+<span id="cb6-85"><a href="#cb6-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-86"><a href="#cb6-86" aria-hidden="true" tabindex="-1"></a>Ordered by typical impact per unit of effort.</span>
+<span id="cb6-87"><a href="#cb6-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-88"><a href="#cb6-88" aria-hidden="true" tabindex="-1"></a>**Weight decay.** Costs one line (<span class="in">`weight_decay=0.01`</span>). Prefer AdamW over Adam so the decay is decoupled. For transformers, exclude bias and LayerNorm parameters from decay — these are not the parameters you want to shrink:</span>
+<span id="cb6-89"><a href="#cb6-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-90"><a href="#cb6-90" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb6-91"><a href="#cb6-91" aria-hidden="true" tabindex="-1"></a>decay_params, no_decay_params <span class="op">=</span> [], []</span>
+<span id="cb6-92"><a href="#cb6-92" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, p <span class="kw">in</span> model.named_parameters():</span>
+<span id="cb6-93"><a href="#cb6-93" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> p.requires_grad:</span>
+<span id="cb6-94"><a href="#cb6-94" aria-hidden="true" tabindex="-1"></a>        (no_decay_params <span class="cf">if</span> p.ndim <span class="op">&lt;</span> <span class="dv">2</span> <span class="kw">or</span> <span class="st">"bias"</span> <span class="kw">in</span> name <span class="cf">else</span> decay_params).append(p)</span>
+<span id="cb6-95"><a href="#cb6-95" aria-hidden="true" tabindex="-1"></a>optim <span class="op">=</span> torch.optim.AdamW(</span>
+<span id="cb6-96"><a href="#cb6-96" aria-hidden="true" tabindex="-1"></a>    [{<span class="st">"params"</span>: decay_params, <span class="st">"weight_decay"</span>: <span class="fl">0.1</span>},</span>
+<span id="cb6-97"><a href="#cb6-97" aria-hidden="true" tabindex="-1"></a>     {<span class="st">"params"</span>: no_decay_params, <span class="st">"weight_decay"</span>: <span class="fl">0.0</span>}],</span>
+<span id="cb6-98"><a href="#cb6-98" aria-hidden="true" tabindex="-1"></a>    lr<span class="op">=</span><span class="fl">3e-4</span>,</span>
+<span id="cb6-99"><a href="#cb6-99" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-100"><a href="#cb6-100" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-101"><a href="#cb6-101" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-102"><a href="#cb6-102" aria-hidden="true" tabindex="-1"></a>**Dropout** (Srivastava et al., 2014, *JMLR* 15:1929). Zero each activation with probability $p$ at training, scale the survivors by $1/(1-p)$. Set between layers; $p = 0.1$ for transformer attention and FFN, $p = 0.3$–$0.5$ for dense heads. In modern large-model training, dropout is often turned *off* — overfitting is not the bottleneck when data dwarfs parameters.</span>
+<span id="cb6-103"><a href="#cb6-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-104"><a href="#cb6-104" aria-hidden="true" tabindex="-1"></a>**Data augmentation.** Vision: `RandomResizedCrop`, `RandomHorizontalFlip`, colour jitter, `RandAugment` (Cubuk et al., 2020, *NeurIPSW* arXiv:1909.13719). **Mixup** (Zhang et al., 2018, *ICLR* arXiv:1710.09412) trains on convex combinations $(\lambda x_i + (1-\lambda) x_j, \lambda y_i + (1-\lambda) y_j)$ with $\lambda \sim \text{Beta}(\alpha, \alpha)$. **Cutout** (DeVries &amp; Taylor, 2017, arXiv:1708.04552) blacks out a random patch. **CutMix** (Yun et al., 2019, *ICCV* arXiv:1905.04899) splices patches between images. Each buys 0.5–2 top-1 points on ImageNet-scale benchmarks.</span>
+<span id="cb6-105"><a href="#cb6-105" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-106"><a href="#cb6-106" aria-hidden="true" tabindex="-1"></a>**Label smoothing** (Szegedy et al., 2016, *CVPR* arXiv:1512.00567). Replace the one-hot target with $(1 - \varepsilon) \mathbf{1}_y + \varepsilon / K$. Typically $\varepsilon = 0.1$. Prevents the network from driving logits to $\pm \infty$ to fit one-hot targets, and typically improves calibration and robustness. Trivial to turn on: <span class="in">`F.cross_entropy(logits, targets, label_smoothing=0.1)`</span>.</span>
+<span id="cb6-107"><a href="#cb6-107" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-108"><a href="#cb6-108" aria-hidden="true" tabindex="-1"></a>**Early stopping.** Track validation loss; when it stops improving, stop. The cheapest regulariser; the first one to try.</span>
+<span id="cb6-109"><a href="#cb6-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-110"><a href="#cb6-110" aria-hidden="true" tabindex="-1"></a>**Stochastic depth / DropPath** (Huang et al., 2016, *ECCV* arXiv:1603.09382). Skip whole residual blocks with probability growing with depth. Standard in deep ViT and ConvNeXt training.</span>
+<span id="cb6-111"><a href="#cb6-111" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-112"><a href="#cb6-112" aria-hidden="true" tabindex="-1"></a><span class="fu">## Normalisation</span></span>
+<span id="cb6-113"><a href="#cb6-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-114"><a href="#cb6-114" aria-hidden="true" tabindex="-1"></a>Four variants that all normalise — subtract a mean, divide by a standard deviation, apply a learnable affine — but across different axes. For a tensor of shape $<span class="co">[</span><span class="ot">N, C, H, W</span><span class="co">]</span>$ ($N$ batch, $C$ channels, $H W$ spatial):</span>
+<span id="cb6-115"><a href="#cb6-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-116"><a href="#cb6-116" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**BatchNorm** normalises across $<span class="co">[</span><span class="ot">N, H, W</span><span class="co">]</span>$ per channel. Needs large batches to estimate stable statistics; fails on batch size 1. Default for CNNs.</span>
+<span id="cb6-117"><a href="#cb6-117" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**LayerNorm** normalises across $<span class="co">[</span><span class="ot">C, H, W</span><span class="co">]</span>$ per sample. Batch-size-independent. Default for transformers and anywhere batch statistics are unreliable.</span>
+<span id="cb6-118"><a href="#cb6-118" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**GroupNorm** (Wu &amp; He, 2018, *ECCV* arXiv:1803.08494) normalises across $<span class="co">[</span><span class="ot">C/G, H, W</span><span class="co">]</span>$ per sample, splitting channels into $G$ groups. A middle ground — works with small batches, outperforms BatchNorm at batch size $\le 8$. Standard for detection and segmentation where per-GPU batch is small.</span>
+<span id="cb6-119"><a href="#cb6-119" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**InstanceNorm** normalises across $<span class="co">[</span><span class="ot">H, W</span><span class="co">]</span>$ per sample per channel. Standard for style transfer; rarely useful elsewhere.</span>
+<span id="cb6-120"><a href="#cb6-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-121"><a href="#cb6-121" aria-hidden="true" tabindex="-1"></a>RMSNorm (Zhang &amp; Sennrich, 2019, *NeurIPS* arXiv:1910.07467) drops the mean subtraction from LayerNorm — $y = x / \sqrt{\text{mean}(x^2) + \varepsilon} \cdot \gamma$ — and is standard in LLaMA-era LLMs. Marginally cheaper, no accuracy penalty.</span>
+<span id="cb6-122"><a href="#cb6-122" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-123"><a href="#cb6-123" aria-hidden="true" tabindex="-1"></a><span class="fu">## Mixed-precision training</span></span>
+<span id="cb6-124"><a href="#cb6-124" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-125"><a href="#cb6-125" aria-hidden="true" tabindex="-1"></a>Default compute dtype should be bf16 on any GPU that supports it (Ampere and later: A100, H100, RTX 30xx/40xx/50xx; TPU v3+). bf16 has the same 8-bit exponent as fp32 and a 7-bit mantissa; fp16 has a 5-bit exponent and 10-bit mantissa. The wider exponent means bf16 does not underflow or overflow during gradient computation the way fp16 does — no loss scaler is required.</span>
+<span id="cb6-126"><a href="#cb6-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-127"><a href="#cb6-127" aria-hidden="true" tabindex="-1"></a>Modern PyTorch idiom with <span class="in">`torch.amp.autocast`</span>:</span>
+<span id="cb6-128"><a href="#cb6-128" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-129"><a href="#cb6-129" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb6-130"><a href="#cb6-130" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> torch.amp <span class="im">import</span> autocast, GradScaler</span>
+<span id="cb6-131"><a href="#cb6-131" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-132"><a href="#cb6-132" aria-hidden="true" tabindex="-1"></a>device_type <span class="op">=</span> <span class="st">"cuda"</span></span>
+<span id="cb6-133"><a href="#cb6-133" aria-hidden="true" tabindex="-1"></a>use_bf16 <span class="op">=</span> torch.cuda.is_bf16_supported()</span>
+<span id="cb6-134"><a href="#cb6-134" aria-hidden="true" tabindex="-1"></a>amp_dtype <span class="op">=</span> torch.bfloat16 <span class="cf">if</span> use_bf16 <span class="cf">else</span> torch.float16</span>
+<span id="cb6-135"><a href="#cb6-135" aria-hidden="true" tabindex="-1"></a>scaler <span class="op">=</span> GradScaler(device_type, enabled<span class="op">=</span><span class="kw">not</span> use_bf16)</span>
+<span id="cb6-136"><a href="#cb6-136" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-137"><a href="#cb6-137" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> x, y <span class="kw">in</span> train_loader:</span>
+<span id="cb6-138"><a href="#cb6-138" aria-hidden="true" tabindex="-1"></a>    x, y <span class="op">=</span> x.to(device_type), y.to(device_type)</span>
+<span id="cb6-139"><a href="#cb6-139" aria-hidden="true" tabindex="-1"></a>    optim.zero_grad(set_to_none<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb6-140"><a href="#cb6-140" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-141"><a href="#cb6-141" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> autocast(device_type<span class="op">=</span>device_type, dtype<span class="op">=</span>amp_dtype):</span>
+<span id="cb6-142"><a href="#cb6-142" aria-hidden="true" tabindex="-1"></a>        logits <span class="op">=</span> model(x)</span>
+<span id="cb6-143"><a href="#cb6-143" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> F.cross_entropy(logits, y)</span>
+<span id="cb6-144"><a href="#cb6-144" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-145"><a href="#cb6-145" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> use_bf16:</span>
+<span id="cb6-146"><a href="#cb6-146" aria-hidden="true" tabindex="-1"></a>        loss.backward()</span>
+<span id="cb6-147"><a href="#cb6-147" aria-hidden="true" tabindex="-1"></a>        optim.step()</span>
+<span id="cb6-148"><a href="#cb6-148" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb6-149"><a href="#cb6-149" aria-hidden="true" tabindex="-1"></a>        scaler.scale(loss).backward()</span>
+<span id="cb6-150"><a href="#cb6-150" aria-hidden="true" tabindex="-1"></a>        scaler.unscale_(optim)</span>
+<span id="cb6-151"><a href="#cb6-151" aria-hidden="true" tabindex="-1"></a>        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm<span class="op">=</span><span class="fl">1.0</span>)</span>
+<span id="cb6-152"><a href="#cb6-152" aria-hidden="true" tabindex="-1"></a>        scaler.step(optim)</span>
+<span id="cb6-153"><a href="#cb6-153" aria-hidden="true" tabindex="-1"></a>        scaler.update()</span>
+<span id="cb6-154"><a href="#cb6-154" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-155"><a href="#cb6-155" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-156"><a href="#cb6-156" aria-hidden="true" tabindex="-1"></a>The gradient scaler for fp16 multiplies the loss by a large constant before backward (to shift gradients into the representable range), then divides out before the step. For bf16, the scaler is disabled and the pattern collapses to a standard loop.</span>
+<span id="cb6-157"><a href="#cb6-157" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-158"><a href="#cb6-158" aria-hidden="true" tabindex="-1"></a>**Verify the PyTorch API** against <span class="ot">&lt;https://pytorch.org/docs/stable/amp.html&gt;</span>. The import path was historically <span class="in">`torch.cuda.amp`</span>; the current stable alias is <span class="in">`torch.amp`</span> with <span class="in">`device_type`</span> as an argument, which generalises to ROCm and MPS backends.</span>
+<span id="cb6-159"><a href="#cb6-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-160"><a href="#cb6-160" aria-hidden="true" tabindex="-1"></a><span class="fu">## Gradient clipping</span></span>
+<span id="cb6-161"><a href="#cb6-161" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-162"><a href="#cb6-162" aria-hidden="true" tabindex="-1"></a>Transformers and RNNs occasionally produce gradient norms that spike several orders of magnitude above baseline — often because of a bad batch, a numerical blow-up in attention, or a learning rate edge case. Clip:</span>
+<span id="cb6-163"><a href="#cb6-163" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-164"><a href="#cb6-164" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb6-165"><a href="#cb6-165" aria-hidden="true" tabindex="-1"></a>torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm<span class="op">=</span><span class="fl">1.0</span>)</span>
+<span id="cb6-166"><a href="#cb6-166" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-167"><a href="#cb6-167" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-168"><a href="#cb6-168" aria-hidden="true" tabindex="-1"></a>The function scales the full-parameter gradient so that its L2 norm is at most <span class="in">`max_norm`</span>. Called *after* backward, *before* <span class="in">`optim.step()`</span>. Standard <span class="in">`max_norm=1.0`</span> for transformer training; CNN training usually works without clipping.</span>
+<span id="cb6-169"><a href="#cb6-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-170"><a href="#cb6-170" aria-hidden="true" tabindex="-1"></a>With mixed precision, call <span class="in">`scaler.unscale_(optim)`</span> first so the clip operates on the true (not loss-scaled) gradient norm. See the loop above.</span>
+<span id="cb6-171"><a href="#cb6-171" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-172"><a href="#cb6-172" aria-hidden="true" tabindex="-1"></a><span class="fu">## Gradient accumulation</span></span>
+<span id="cb6-173"><a href="#cb6-173" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-174"><a href="#cb6-174" aria-hidden="true" tabindex="-1"></a>When the batch you want does not fit in memory: run $k$ forward-backward passes with $k$-times-smaller micro-batches, accumulating gradients without stepping, then step once. The effective batch is the sum.</span>
+<span id="cb6-175"><a href="#cb6-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-176"><a href="#cb6-176" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb6-177"><a href="#cb6-177" aria-hidden="true" tabindex="-1"></a>accum_steps <span class="op">=</span> <span class="dv">4</span></span>
+<span id="cb6-178"><a href="#cb6-178" aria-hidden="true" tabindex="-1"></a>optim.zero_grad(set_to_none<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb6-179"><a href="#cb6-179" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i, (x, y) <span class="kw">in</span> <span class="bu">enumerate</span>(train_loader):</span>
+<span id="cb6-180"><a href="#cb6-180" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> autocast(device_type<span class="op">=</span><span class="st">"cuda"</span>, dtype<span class="op">=</span>torch.bfloat16):</span>
+<span id="cb6-181"><a href="#cb6-181" aria-hidden="true" tabindex="-1"></a>        loss <span class="op">=</span> F.cross_entropy(model(x), y) <span class="op">/</span> accum_steps</span>
+<span id="cb6-182"><a href="#cb6-182" aria-hidden="true" tabindex="-1"></a>    loss.backward()</span>
+<span id="cb6-183"><a href="#cb6-183" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (i <span class="op">+</span> <span class="dv">1</span>) <span class="op">%</span> accum_steps <span class="op">==</span> <span class="dv">0</span>:</span>
+<span id="cb6-184"><a href="#cb6-184" aria-hidden="true" tabindex="-1"></a>        optim.step()</span>
+<span id="cb6-185"><a href="#cb6-185" aria-hidden="true" tabindex="-1"></a>        optim.zero_grad(set_to_none<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb6-186"><a href="#cb6-186" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb6-187"><a href="#cb6-187" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-188"><a href="#cb6-188" aria-hidden="true" tabindex="-1"></a>The <span class="in">`/accum_steps`</span> scaling is to match the gradient magnitude of a true-size batch (where loss is averaged over examples). Note that batch-norm statistics remain computed over the micro-batch — gradient accumulation does not fix small-batch batch-norm pathology; switch to layer or group norm if that is the issue.</span>
+<span id="cb6-189"><a href="#cb6-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-190"><a href="#cb6-190" aria-hidden="true" tabindex="-1"></a><span class="fu">## Four failure modes and their fixes</span></span>
+<span id="cb6-191"><a href="#cb6-191" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-192"><a href="#cb6-192" aria-hidden="true" tabindex="-1"></a>Common training bugs, with the symptoms that distinguish them.</span>
+<span id="cb6-193"><a href="#cb6-193" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-194"><a href="#cb6-194" aria-hidden="true" tabindex="-1"></a>**Loss stuck at $\log(K)$** (where $K$ is the number of classes, for cross-entropy). The network is outputting uniform distributions. Possible causes: learning rate too low, bad initialisation (dead ReLUs), data pipeline returning constant labels, or logits clamped somewhere. Check the gradient norm: if it is near zero, no signal is reaching the parameters.</span>
+<span id="cb6-195"><a href="#cb6-195" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-196"><a href="#cb6-196" aria-hidden="true" tabindex="-1"></a>**Loss diverges to NaN.** Numerical overflow. Common causes: learning rate too high; fp16 without a gradient scaler; softmax on unbounded logits (the <span class="in">`-inf`</span> in a causal mask collides with another <span class="in">`-inf`</span>); division by a running statistic that collapsed to zero. First response: switch to bf16 or lower the learning rate by 10x. Second response: look at where the first NaN appears (<span class="in">`torch.autograd.set_detect_anomaly(True)`</span> is a slow but useful diagnostic).</span>
+<span id="cb6-197"><a href="#cb6-197" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-198"><a href="#cb6-198" aria-hidden="true" tabindex="-1"></a>**Train loss drops, validation loss rises.** Classical overfitting. Add regularisation — weight decay, dropout, augmentation — in that order. If nothing works and the gap keeps widening, data size is the bottleneck and no regulariser will save you.</span>
+<span id="cb6-199"><a href="#cb6-199" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-200"><a href="#cb6-200" aria-hidden="true" tabindex="-1"></a>**Train and val both plateau well above zero.** Underfitting. The model is not capable of fitting the data. Increase capacity (width and depth), or revisit whether the optimizer and schedule actually reached a stable regime. Check that the learning rate schedule is doing what you think — a common bug is a scheduler that silently stops stepping because it was stepped by epoch instead of by iteration.</span>
+<span id="cb6-201"><a href="#cb6-201" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-202"><a href="#cb6-202" aria-hidden="true" tabindex="-1"></a><span class="fu">## The pipeline that works</span></span>
+<span id="cb6-203"><a href="#cb6-203" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-204"><a href="#cb6-204" aria-hidden="true" tabindex="-1"></a>Starting defaults for a new transformer training run:</span>
+<span id="cb6-205"><a href="#cb6-205" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-206"><a href="#cb6-206" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>AdamW with $\eta = 3 \times 10^{-4}$, weight decay $0.1$ on linear weights and $0$ on biases + norms, $(\beta_1, \beta_2) = (0.9, 0.95)$.</span>
+<span id="cb6-207"><a href="#cb6-207" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Linear warmup for 1–5% of total steps, cosine decay to $\eta_\text{min} = 3 \times 10^{-5}$ over the remainder.</span>
+<span id="cb6-208"><a href="#cb6-208" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>bf16 autocast if the GPU supports it; otherwise fp16 with a gradient scaler.</span>
+<span id="cb6-209"><a href="#cb6-209" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>Gradient clipping at <span class="in">`max_norm=1.0`</span>.</span>
+<span id="cb6-210"><a href="#cb6-210" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>Gradient accumulation to reach the desired effective batch.</span>
+<span id="cb6-211"><a href="#cb6-211" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span>Log, every optimizer step: train loss, learning rate, gradient norm. Every epoch: validation loss, per-layer parameter norm, per-layer gradient norm.</span>
+<span id="cb6-212"><a href="#cb6-212" aria-hidden="true" tabindex="-1"></a><span class="ss">7. </span>Early stopping with a checkpoint on the best validation loss.</span>
+<span id="cb6-213"><a href="#cb6-213" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-214"><a href="#cb6-214" aria-hidden="true" tabindex="-1"></a>For from-scratch vision CNN training on ImageNet-scale, swap AdamW for SGD+momentum (lr 0.1, momentum 0.9, weight decay $5 \times 10^{-4}$) with cosine or step decay, keep everything else.</span>
+<span id="cb6-215"><a href="#cb6-215" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-216"><a href="#cb6-216" aria-hidden="true" tabindex="-1"></a><span class="fu">## Honest caveats</span></span>
+<span id="cb6-217"><a href="#cb6-217" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-218"><a href="#cb6-218" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Defaults are not laws.** The recipe above is the current consensus; it is not optimal for every dataset, model, or hardware target. The usual pathologies are around batch size (large batch needs linear LR scaling and longer warmup; the Goyal et al. 2017, arXiv:1706.02677 paper is the reference), learning rate (far too high is the second-most-common bug, after a broken data pipeline), and the interaction between weight decay and learning rate (the implicit regularisation depends on the product).</span>
+<span id="cb6-219"><a href="#cb6-219" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Reproducibility is not free.** <span class="in">`torch.use_deterministic_algorithms(True)`</span> costs performance, and some cuDNN kernels have no deterministic alternative. For the purpose of a paper, set seeds everywhere, log everything, run multiple seeds and report variance. For the purpose of production, set seeds and move on.</span>
+<span id="cb6-220"><a href="#cb6-220" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**The best optimizer is often "use the one from the reference implementation."** When reproducing a result, match the optimizer, schedule, batch size, augmentation stack, and data loader. Changing the optimizer because you prefer it is a frequent source of unreproducible numbers.</span>
+<span id="cb6-221"><a href="#cb6-221" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-222"><a href="#cb6-222" aria-hidden="true" tabindex="-1"></a><span class="fu">## References</span></span>
+<span id="cb6-223"><a href="#cb6-223" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-224"><a href="#cb6-224" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Kingma, D. P. &amp; Ba, J.** (2015). "Adam: A method for stochastic optimization." *ICLR*. arXiv:1412.6980. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-225"><a href="#cb6-225" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Loshchilov, I. &amp; Hutter, F.** (2019). "Decoupled weight decay regularization" (AdamW). *ICLR*. arXiv:1711.05101. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-226"><a href="#cb6-226" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Loshchilov, I. &amp; Hutter, F.** (2017). "SGDR: Stochastic gradient descent with warm restarts." *ICLR*. arXiv:1608.03983. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-227"><a href="#cb6-227" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Smith, L. N.** (2017). "Cyclical learning rates for training neural networks." *WACV*. arXiv:1506.01186. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-228"><a href="#cb6-228" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Smith, L. N.** (2018). "A disciplined approach to neural network hyper-parameters: Part 1 — learning rate, batch size, momentum, and weight decay." arXiv:1803.09820. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-229"><a href="#cb6-229" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Chen, X. et al.** (2023). "Symbolic discovery of optimization algorithms" (Lion). *NeurIPS*. arXiv:2302.06675. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-230"><a href="#cb6-230" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Wilson, A. C., Roelofs, R., Stern, M., Srebro, N. &amp; Recht, B.** (2017). "The marginal value of adaptive gradient methods in machine learning." *NeurIPS*. arXiv:1705.08292. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-231"><a href="#cb6-231" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Srivastava, N. et al.** (2014). "Dropout: A simple way to prevent neural networks from overfitting." *JMLR* 15:1929. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-232"><a href="#cb6-232" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Szegedy, C. et al.** (2016). "Rethinking the Inception architecture for computer vision" (label smoothing). *CVPR*. arXiv:1512.00567. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-233"><a href="#cb6-233" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Zhang, H., Cisse, M., Dauphin, Y. N. &amp; Lopez-Paz, D.** (2018). "mixup: Beyond empirical risk minimization." *ICLR*. arXiv:1710.09412. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-234"><a href="#cb6-234" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Wu, Y. &amp; He, K.** (2018). "Group normalization." *ECCV*. arXiv:1803.08494. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-235"><a href="#cb6-235" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Zhang, B. &amp; Sennrich, R.** (2019). "Root mean square layer normalization" (RMSNorm). *NeurIPS*. arXiv:1910.07467. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-236"><a href="#cb6-236" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Goyal, P. et al.** (2017). "Accurate, large minibatch SGD: Training ImageNet in 1 hour." arXiv:1706.02677. <span class="co">[</span><span class="ot">canonical</span><span class="co">]</span></span>
+<span id="cb6-237"><a href="#cb6-237" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**PyTorch documentation.** <span class="in">`torch.amp`</span>, <span class="in">`torch.optim.lr_scheduler`</span>, <span class="in">`torch.nn.utils.clip_grad_norm_`</span>. <span class="ot">&lt;https://pytorch.org/docs/stable/&gt;</span>.</span>
+<span id="cb6-238"><a href="#cb6-238" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-239"><a href="#cb6-239" aria-hidden="true" tabindex="-1"></a><span class="fu">## Return</span></span>
+<span id="cb6-240"><a href="#cb6-240" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-241"><a href="#cb6-241" aria-hidden="true" tabindex="-1"></a>To <span class="co">[</span><span class="ot">course home</span><span class="co">](../index.qmd)</span> · or try <span class="co">[</span><span class="ot">Lab 1 · First network on MNIST</span><span class="co">](../labs/01-first-net.qmd)</span>.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">
