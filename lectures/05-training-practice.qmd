@@ -1,105 +1,241 @@
 ---
 title: "5 · Training in practice"
-subtitle: "Optimizers, scheduling, regularisation, mixed precision — what tutorials skip"
+subtitle: "Optimizers, schedules, regularisation, mixed precision — what tutorials skip"
+description: "The actual training recipe: AdamW vs SGD vs Lion, cosine-with-warmup schedules, weight decay and dropout and augmentation, batch vs layer vs group norm, mixed-precision with bf16, gradient clipping, and the common failure modes with their fixes."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — expanding each section.
-:::
+## What you'll get from this lecture
+
+By the end of this page you'll be able to:
+
+- Pick an optimizer and a learning-rate schedule for a new task, and justify the choice against SGD+momentum, AdamW, and Lion.
+- Apply the regularisation stack — weight decay, dropout, augmentation, label smoothing, early stopping — in the order that matters.
+- Choose between batch norm, layer norm, and group norm from the structure of the data and the model.
+- Turn on mixed-precision training correctly (bf16 preferred over fp16+scaler), gradient clipping, and gradient accumulation — and diagnose the four failure modes that account for most training bugs.
 
 ## Optimizers
 
-| Optimizer | When to use |
-|---|---|
-| **SGD + momentum** | Vision CNNs trained from scratch; still SOTA on many benchmarks with the right schedule |
-| **Adam / AdamW** | Everything else. Default. AdamW (Adam with decoupled weight decay) is strictly better than Adam |
-| **RMSprop** | RNNs historically; rarely needed now |
-| **LAMB / Lion / Shampoo** | Billion-parameter models with specific needs |
+Three modern defaults, with the regime where each wins.
 
-Default: AdamW with `lr=3e-4` and `weight_decay=0.01`. Tune from there.
+**SGD with momentum.**
+$$
+v_{t+1} = \mu \, v_t + \nabla_\theta \mathcal{L}(\theta_t), \qquad \theta_{t+1} = \theta_t - \eta \, v_{t+1}.
+$$
+Momentum $\mu = 0.9$ is the standard choice. SGD+momentum is still the state-of-the-art optimizer for training vision CNNs from scratch on ImageNet-scale datasets with step-decay schedules — ResNet, EfficientNet, and ConvNeXt papers all use it. The empirical case for SGD on vision is that it generalises better than Adam on large-batch, from-scratch classification; the proposed explanation involves implicit regularisation toward flatter minima (Wilson et al., 2017, *NeurIPS* arXiv:1705.08292), though the full theory is unsettled.
+
+**Adam** (Kingma & Ba, 2015, *ICLR* arXiv:1412.6980). Tracks first and second raw moments of the gradient per parameter and rescales the step:
+$$
+m_{t+1} = \beta_1 m_t + (1 - \beta_1) g_t, \qquad v_{t+1} = \beta_2 v_t + (1 - \beta_2) g_t^2,
+$$
+$$
+\hat{m}_{t+1} = \frac{m_{t+1}}{1 - \beta_1^{t+1}}, \quad \hat{v}_{t+1} = \frac{v_{t+1}}{1 - \beta_2^{t+1}}, \qquad \theta_{t+1} = \theta_t - \eta \frac{\hat{m}_{t+1}}{\sqrt{\hat{v}_{t+1}} + \varepsilon}.
+$$
+Bias correction on $m$ and $v$ fixes the fact that at $t=0$ the running averages start from zero. Default $(\beta_1, \beta_2, \varepsilon) = (0.9, 0.999, 10^{-8})$.
+
+**AdamW** (Loshchilov & Hutter, 2019, *ICLR* arXiv:1711.05101). The fix that mattered. Standard Adam implementations bolt weight decay onto the gradient *before* the moment estimates, which couples weight decay to the adaptive scaling — small-gradient parameters get effectively less regularisation. AdamW decouples weight decay and applies it directly to the parameters:
+$$
+\theta_{t+1} = \theta_t - \eta \left( \frac{\hat{m}_{t+1}}{\sqrt{\hat{v}_{t+1}} + \varepsilon} + \lambda \theta_t \right).
+$$
+For transformers and most non-vision tasks, AdamW is strictly better than Adam. Use it as the default.
+
+**Lion** (Chen et al., 2023, *NeurIPS* arXiv:2302.06675). Keeps only the sign of a momentum-smoothed gradient:
+$$
+c_t = \beta_1 m_t + (1 - \beta_1) g_t, \qquad \theta_{t+1} = \theta_t - \eta \big( \text{sign}(c_t) + \lambda \theta_t \big), \qquad m_{t+1} = \beta_2 m_t + (1 - \beta_2) g_t.
+$$
+Half the memory of AdamW (no $v$ state). Discovered by symbolic search on optimizer space. Matches or beats AdamW on many language and vision benchmarks at smaller or equal compute, but is sensitive to learning rate — use roughly $3{\times}$ smaller than you would for AdamW.
+
+**Practical recommendation.** For transformer training (language, ViT, multimodal): AdamW with $\eta = 3 \times 10^{-4}$, weight decay $0.01$ to $0.1$, $(\beta_1, \beta_2) = (0.9, 0.95)$ at large scale (the smaller $\beta_2$ stabilises training; the Chinchilla-era standard). For vision CNNs trained from scratch: SGD+momentum with $\eta = 0.1$, momentum $0.9$, weight decay $5 \times 10^{-4}$, step decay or cosine. Lion is worth trying when memory is the bottleneck.
 
 ## Learning-rate schedules
 
-Training with a constant learning rate is almost never optimal.
+A constant learning rate wastes the start of training (gradients are large, you want small steps) and the end of training (loss is flat, you want tiny steps to fine-tune).
 
-- **Linear warmup → cosine decay**: the modern default for transformers.
-- **Step decay**: still common in vision (ResNet-style training).
-- **1-cycle**: one triangular ramp up then down. Often finds good solutions fast.
-- **ReduceLROnPlateau**: adaptive, cuts LR when val loss stops improving.
+**Cosine with linear warmup** — the modern default for transformers.
+$$
+\eta_t = \begin{cases}
+\eta_\text{max} \cdot t / T_\text{warm} & t \le T_\text{warm} \\
+\eta_\text{min} + \tfrac{1}{2}(\eta_\text{max} - \eta_\text{min}) \big( 1 + \cos\!\big( \tfrac{(t - T_\text{warm}) \pi}{T_\text{total} - T_\text{warm}} \big) \big) & t > T_\text{warm}
+\end{cases}
+$$
+Warmup is typically 1–10% of total steps. $\eta_\text{min}$ is 1–10% of $\eta_\text{max}$. Introduced by Loshchilov & Hutter (2017, *ICLR* arXiv:1608.03983, SGDR); near-universal in LLM training.
+
+**Step decay.** Multiply by 0.1 at scheduled epochs (30, 60, 90 is the ImageNet ResNet default). Still competitive in vision.
+
+**One-cycle** (Smith, 2018, arXiv:1803.09820). A single triangular ramp up then down of the learning rate, usually combined with momentum ramping in the opposite direction. Good for short training budgets and reproducing *super-convergence* results on CIFAR-scale.
+
+**Cyclical learning rates** (Smith, 2017, *WACV* arXiv:1506.01186). The underlying idea: periodically re-raise the learning rate to escape saddle points and sharp minima. Mostly subsumed by cosine with restarts in current practice.
+
+**ReduceLROnPlateau.** Cut the learning rate when validation loss has not improved for `patience` epochs. The lazy option — useful when you do not have a known training budget, awkward otherwise.
 
 ```python
 from torch.optim.lr_scheduler import CosineAnnealingLR, LinearLR, SequentialLR
 
-warmup = LinearLR(optimizer, start_factor=0.01, total_iters=1000)
-decay = CosineAnnealingLR(optimizer, T_max=num_training_steps - 1000)
-scheduler = SequentialLR(optimizer, [warmup, decay], milestones=[1000])
+optim = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.01)
+warmup_steps = 1_000
+total_steps = 100_000
+
+warmup = LinearLR(optim, start_factor=0.01, end_factor=1.0, total_iters=warmup_steps)
+decay = CosineAnnealingLR(optim, T_max=total_steps - warmup_steps, eta_min=3e-5)
+scheduler = SequentialLR(optim, [warmup, decay], milestones=[warmup_steps])
 ```
+
+Call `scheduler.step()` once per optimizer step, not once per epoch. `SequentialLR` composes the two schedulers at the given milestone.
 
 ## Regularisation
 
-In rough order of impact:
+Ordered by typical impact per unit of effort.
 
-1. **Weight decay** (`AdamW(..., weight_decay=0.01)`). Almost free.
-2. **Dropout** (`nn.Dropout(p=0.1 to 0.5)`). Standard between layers.
-3. **Data augmentation**: for vision — random crops, flips, colour jitter. For text — back-translation, noisy embeddings.
-4. **Early stopping**: monitor val loss, stop when it rises for `patience` epochs.
-5. **Stochastic depth** / **DropPath**: random layer skipping. Used in deep transformers.
-6. **Label smoothing**: softens target distributions. Good for classification with many classes.
+**Weight decay.** Costs one line (`weight_decay=0.01`). Prefer AdamW over Adam so the decay is decoupled. For transformers, exclude bias and LayerNorm parameters from decay — these are not the parameters you want to shrink:
+
+```python
+decay_params, no_decay_params = [], []
+for name, p in model.named_parameters():
+    if p.requires_grad:
+        (no_decay_params if p.ndim < 2 or "bias" in name else decay_params).append(p)
+optim = torch.optim.AdamW(
+    [{"params": decay_params, "weight_decay": 0.1},
+     {"params": no_decay_params, "weight_decay": 0.0}],
+    lr=3e-4,
+)
+```
+
+**Dropout** (Srivastava et al., 2014, *JMLR* 15:1929). Zero each activation with probability $p$ at training, scale the survivors by $1/(1-p)$. Set between layers; $p = 0.1$ for transformer attention and FFN, $p = 0.3$–$0.5$ for dense heads. In modern large-model training, dropout is often turned *off* — overfitting is not the bottleneck when data dwarfs parameters.
+
+**Data augmentation.** Vision: `RandomResizedCrop`, `RandomHorizontalFlip`, colour jitter, `RandAugment` (Cubuk et al., 2020, *NeurIPSW* arXiv:1909.13719). **Mixup** (Zhang et al., 2018, *ICLR* arXiv:1710.09412) trains on convex combinations $(\lambda x_i + (1-\lambda) x_j, \lambda y_i + (1-\lambda) y_j)$ with $\lambda \sim \text{Beta}(\alpha, \alpha)$. **Cutout** (DeVries & Taylor, 2017, arXiv:1708.04552) blacks out a random patch. **CutMix** (Yun et al., 2019, *ICCV* arXiv:1905.04899) splices patches between images. Each buys 0.5–2 top-1 points on ImageNet-scale benchmarks.
+
+**Label smoothing** (Szegedy et al., 2016, *CVPR* arXiv:1512.00567). Replace the one-hot target with $(1 - \varepsilon) \mathbf{1}_y + \varepsilon / K$. Typically $\varepsilon = 0.1$. Prevents the network from driving logits to $\pm \infty$ to fit one-hot targets, and typically improves calibration and robustness. Trivial to turn on: `F.cross_entropy(logits, targets, label_smoothing=0.1)`.
+
+**Early stopping.** Track validation loss; when it stops improving, stop. The cheapest regulariser; the first one to try.
+
+**Stochastic depth / DropPath** (Huang et al., 2016, *ECCV* arXiv:1603.09382). Skip whole residual blocks with probability growing with depth. Standard in deep ViT and ConvNeXt training.
+
+## Normalisation
+
+Four variants that all normalise — subtract a mean, divide by a standard deviation, apply a learnable affine — but across different axes. For a tensor of shape $[N, C, H, W]$ ($N$ batch, $C$ channels, $H W$ spatial):
+
+- **BatchNorm** normalises across $[N, H, W]$ per channel. Needs large batches to estimate stable statistics; fails on batch size 1. Default for CNNs.
+- **LayerNorm** normalises across $[C, H, W]$ per sample. Batch-size-independent. Default for transformers and anywhere batch statistics are unreliable.
+- **GroupNorm** (Wu & He, 2018, *ECCV* arXiv:1803.08494) normalises across $[C/G, H, W]$ per sample, splitting channels into $G$ groups. A middle ground — works with small batches, outperforms BatchNorm at batch size $\le 8$. Standard for detection and segmentation where per-GPU batch is small.
+- **InstanceNorm** normalises across $[H, W]$ per sample per channel. Standard for style transfer; rarely useful elsewhere.
+
+RMSNorm (Zhang & Sennrich, 2019, *NeurIPS* arXiv:1910.07467) drops the mean subtraction from LayerNorm — $y = x / \sqrt{\text{mean}(x^2) + \varepsilon} \cdot \gamma$ — and is standard in LLaMA-era LLMs. Marginally cheaper, no accuracy penalty.
 
 ## Mixed-precision training
 
-Training in fp16 (or bf16) is 2× faster and uses half the memory. Modern PyTorch makes this trivial:
+Default compute dtype should be bf16 on any GPU that supports it (Ampere and later: A100, H100, RTX 30xx/40xx/50xx; TPU v3+). bf16 has the same 8-bit exponent as fp32 and a 7-bit mantissa; fp16 has a 5-bit exponent and 10-bit mantissa. The wider exponent means bf16 does not underflow or overflow during gradient computation the way fp16 does — no loss scaler is required.
+
+Modern PyTorch idiom with `torch.amp.autocast`:
 
 ```python
-from torch.cuda.amp import autocast, GradScaler
+from torch.amp import autocast, GradScaler
 
-scaler = GradScaler()
+device_type = "cuda"
+use_bf16 = torch.cuda.is_bf16_supported()
+amp_dtype = torch.bfloat16 if use_bf16 else torch.float16
+scaler = GradScaler(device_type, enabled=not use_bf16)
+
 for x, y in train_loader:
-    optimizer.zero_grad()
-    with autocast():
-        pred = model(x)
-        loss = loss_fn(pred, y)
-    scaler.scale(loss).backward()
-    scaler.step(optimizer)
-    scaler.update()
+    x, y = x.to(device_type), y.to(device_type)
+    optim.zero_grad(set_to_none=True)
+
+    with autocast(device_type=device_type, dtype=amp_dtype):
+        logits = model(x)
+        loss = F.cross_entropy(logits, y)
+
+    if use_bf16:
+        loss.backward()
+        optim.step()
+    else:
+        scaler.scale(loss).backward()
+        scaler.unscale_(optim)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        scaler.step(optim)
+        scaler.update()
 ```
 
-bf16 (Ampere+ GPUs) avoids the need for a loss scaler and is more stable than fp16.
+The gradient scaler for fp16 multiplies the loss by a large constant before backward (to shift gradients into the representable range), then divides out before the step. For bf16, the scaler is disabled and the pattern collapses to a standard loop.
+
+**Verify the PyTorch API** against <https://pytorch.org/docs/stable/amp.html>. The import path was historically `torch.cuda.amp`; the current stable alias is `torch.amp` with `device_type` as an argument, which generalises to ROCm and MPS backends.
 
 ## Gradient clipping
 
-For RNNs and transformers, gradients can explode. Clip them:
+Transformers and RNNs occasionally produce gradient norms that spike several orders of magnitude above baseline — often because of a bad batch, a numerical blow-up in attention, or a learning rate edge case. Clip:
 
 ```python
 torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
 ```
 
-Default `max_norm=1.0` is fine for most transformer training.
+The function scales the full-parameter gradient so that its L2 norm is at most `max_norm`. Called *after* backward, *before* `optim.step()`. Standard `max_norm=1.0` for transformer training; CNN training usually works without clipping.
 
-## Monitoring that matters
+With mixed precision, call `scaler.unscale_(optim)` first so the clip operates on the true (not loss-scaled) gradient norm. See the loop above.
 
-Log, at least:
+## Gradient accumulation
 
-- **Training loss** (per step or per epoch — per step is more useful for debugging).
-- **Validation loss** (per epoch).
-- **Gradient norm** per step — spikes mean your LR is too high or your inputs have outliers.
-- **Parameter norm** per layer — exploding parameters mean weight decay is too low.
-- **Learning rate** — sanity check that your schedule is doing what you think.
+When the batch you want does not fit in memory: run $k$ forward-backward passes with $k$-times-smaller micro-batches, accumulating gradients without stepping, then step once. The effective batch is the sum.
 
-If you only log one number, log validation loss. If you log two, add gradient norm.
+```python
+accum_steps = 4
+optim.zero_grad(set_to_none=True)
+for i, (x, y) in enumerate(train_loader):
+    with autocast(device_type="cuda", dtype=torch.bfloat16):
+        loss = F.cross_entropy(model(x), y) / accum_steps
+    loss.backward()
+    if (i + 1) % accum_steps == 0:
+        optim.step()
+        optim.zero_grad(set_to_none=True)
+```
+
+The `/accum_steps` scaling is to match the gradient magnitude of a true-size batch (where loss is averaged over examples). Note that batch-norm statistics remain computed over the micro-batch — gradient accumulation does not fix small-batch batch-norm pathology; switch to layer or group norm if that is the issue.
+
+## Four failure modes and their fixes
+
+Common training bugs, with the symptoms that distinguish them.
+
+**Loss stuck at $\log(K)$** (where $K$ is the number of classes, for cross-entropy). The network is outputting uniform distributions. Possible causes: learning rate too low, bad initialisation (dead ReLUs), data pipeline returning constant labels, or logits clamped somewhere. Check the gradient norm: if it is near zero, no signal is reaching the parameters.
+
+**Loss diverges to NaN.** Numerical overflow. Common causes: learning rate too high; fp16 without a gradient scaler; softmax on unbounded logits (the `-inf` in a causal mask collides with another `-inf`); division by a running statistic that collapsed to zero. First response: switch to bf16 or lower the learning rate by 10x. Second response: look at where the first NaN appears (`torch.autograd.set_detect_anomaly(True)` is a slow but useful diagnostic).
+
+**Train loss drops, validation loss rises.** Classical overfitting. Add regularisation — weight decay, dropout, augmentation — in that order. If nothing works and the gap keeps widening, data size is the bottleneck and no regulariser will save you.
+
+**Train and val both plateau well above zero.** Underfitting. The model is not capable of fitting the data. Increase capacity (width and depth), or revisit whether the optimizer and schedule actually reached a stable regime. Check that the learning rate schedule is doing what you think — a common bug is a scheduler that silently stops stepping because it was stepped by epoch instead of by iteration.
 
 ## The pipeline that works
 
-1. Start with AdamW, lr=3e-4, weight_decay=0.01, batch size as large as fits.
-2. Add warmup for the first ~5% of steps.
-3. Add cosine decay.
-4. Enable mixed precision.
-5. Add gradient clipping at 1.0.
-6. Log train/val loss + gradient norm.
+Starting defaults for a new transformer training run:
 
-This recipe doesn't overfit to any one paper or architecture. It's the modern default.
+1. AdamW with $\eta = 3 \times 10^{-4}$, weight decay $0.1$ on linear weights and $0$ on biases + norms, $(\beta_1, \beta_2) = (0.9, 0.95)$.
+2. Linear warmup for 1–5% of total steps, cosine decay to $\eta_\text{min} = 3 \times 10^{-5}$ over the remainder.
+3. bf16 autocast if the GPU supports it; otherwise fp16 with a gradient scaler.
+4. Gradient clipping at `max_norm=1.0`.
+5. Gradient accumulation to reach the desired effective batch.
+6. Log, every optimizer step: train loss, learning rate, gradient norm. Every epoch: validation loss, per-layer parameter norm, per-layer gradient norm.
+7. Early stopping with a checkpoint on the best validation loss.
+
+For from-scratch vision CNN training on ImageNet-scale, swap AdamW for SGD+momentum (lr 0.1, momentum 0.9, weight decay $5 \times 10^{-4}$) with cosine or step decay, keep everything else.
+
+## Honest caveats
+
+- **Defaults are not laws.** The recipe above is the current consensus; it is not optimal for every dataset, model, or hardware target. The usual pathologies are around batch size (large batch needs linear LR scaling and longer warmup; the Goyal et al. 2017, arXiv:1706.02677 paper is the reference), learning rate (far too high is the second-most-common bug, after a broken data pipeline), and the interaction between weight decay and learning rate (the implicit regularisation depends on the product).
+- **Reproducibility is not free.** `torch.use_deterministic_algorithms(True)` costs performance, and some cuDNN kernels have no deterministic alternative. For the purpose of a paper, set seeds everywhere, log everything, run multiple seeds and report variance. For the purpose of production, set seeds and move on.
+- **The best optimizer is often "use the one from the reference implementation."** When reproducing a result, match the optimizer, schedule, batch size, augmentation stack, and data loader. Changing the optimizer because you prefer it is a frequent source of unreproducible numbers.
+
+## References
+
+- **Kingma, D. P. & Ba, J.** (2015). "Adam: A method for stochastic optimization." *ICLR*. arXiv:1412.6980. [canonical]
+- **Loshchilov, I. & Hutter, F.** (2019). "Decoupled weight decay regularization" (AdamW). *ICLR*. arXiv:1711.05101. [canonical]
+- **Loshchilov, I. & Hutter, F.** (2017). "SGDR: Stochastic gradient descent with warm restarts." *ICLR*. arXiv:1608.03983. [canonical]
+- **Smith, L. N.** (2017). "Cyclical learning rates for training neural networks." *WACV*. arXiv:1506.01186. [canonical]
+- **Smith, L. N.** (2018). "A disciplined approach to neural network hyper-parameters: Part 1 — learning rate, batch size, momentum, and weight decay." arXiv:1803.09820. [canonical]
+- **Chen, X. et al.** (2023). "Symbolic discovery of optimization algorithms" (Lion). *NeurIPS*. arXiv:2302.06675. [canonical]
+- **Wilson, A. C., Roelofs, R., Stern, M., Srebro, N. & Recht, B.** (2017). "The marginal value of adaptive gradient methods in machine learning." *NeurIPS*. arXiv:1705.08292. [canonical]
+- **Srivastava, N. et al.** (2014). "Dropout: A simple way to prevent neural networks from overfitting." *JMLR* 15:1929. [canonical]
+- **Szegedy, C. et al.** (2016). "Rethinking the Inception architecture for computer vision" (label smoothing). *CVPR*. arXiv:1512.00567. [canonical]
+- **Zhang, H., Cisse, M., Dauphin, Y. N. & Lopez-Paz, D.** (2018). "mixup: Beyond empirical risk minimization." *ICLR*. arXiv:1710.09412. [canonical]
+- **Wu, Y. & He, K.** (2018). "Group normalization." *ECCV*. arXiv:1803.08494. [canonical]
+- **Zhang, B. & Sennrich, R.** (2019). "Root mean square layer normalization" (RMSNorm). *NeurIPS*. arXiv:1910.07467. [canonical]
+- **Goyal, P. et al.** (2017). "Accurate, large minibatch SGD: Training ImageNet in 1 hour." arXiv:1706.02677. [canonical]
+- **PyTorch documentation.** `torch.amp`, `torch.optim.lr_scheduler`, `torch.nn.utils.clip_grad_norm_`. <https://pytorch.org/docs/stable/>.
 
 ## Return
 
-To [course home](../index.qmd) · or try [Lab 1 · First network on MNIST](../labs/01-first-net.qmd)
+To [course home](../index.qmd) · or try [Lab 1 · First network on MNIST](../labs/01-first-net.qmd).

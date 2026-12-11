@@ -1,81 +1,222 @@
 ---
 title: "3 · Convolutional networks"
 subtitle: "The right inductive bias for grid-structured data"
+description: "Convolutions as the locality-plus-translation-equivariance inductive bias: parameter counts, receptive fields, pooling, batch norm, the classic architecture lineage from LeNet to ConvNeXt, and a runnable PyTorch example on CIFAR-10-shaped tensors."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — full content and figures to follow.
-:::
+## What you'll get from this lecture
 
-## The convolution operation
+By the end of this page you'll be able to:
 
-A 2D convolution slides a small **filter** (kernel) across an input image and computes a dot product at each position. If the filter has size $k \times k$ and the image is $H \times W$, the output has size $(H - k + 1) \times (W - k + 1)$ (no padding).
+- State the 2D convolution operation, compute output spatial sizes from kernel/stride/padding, and count the parameters of a `Conv2d` layer without running the code.
+- Explain why convolutional parameter sharing is cheaper than a dense layer by orders of magnitude, and why that cheapness is actually an *inductive bias* (translation equivariance) rather than only a compute trick.
+- Trace the lineage from LeNet (1998) through AlexNet, VGG, ResNet, Inception, EfficientNet, to ConvNeXt, and state what each architecture actually contributed.
+- Build and train a small CNN on CIFAR-10-shaped tensors end-to-end in PyTorch 2.x, and reason about when a transformer would be the better default.
 
-The hyperparameters:
+## The 2D convolution
 
-- **Kernel size** $k$ — receptive field at this layer. 3×3 is the modern default (Simonyan–Zisserman, VGG).
-- **Stride** $s$ — step size when sliding. Stride 2 halves the spatial resolution.
-- **Padding** — how to handle borders. `"same"` keeps spatial size; `"valid"` shrinks.
-- **Number of output channels** — how many filters to learn in parallel.
+Given an input tensor $x \in \mathbb{R}^{C_\text{in} \times H \times W}$ (channels first, as PyTorch stores them) and a learnable kernel $w \in \mathbb{R}^{C_\text{out} \times C_\text{in} \times k \times k}$ plus a bias $b \in \mathbb{R}^{C_\text{out}}$, the output of a `Conv2d` layer at output channel $c$, spatial location $(i, j)$ is
 
-In PyTorch:
+$$
+y_{c, i, j} = b_c + \sum_{c'=1}^{C_\text{in}} \sum_{u=0}^{k-1} \sum_{v=0}^{k-1} w_{c, c', u, v} \cdot x_{c', \, s \cdot i + u - p, \, s \cdot j + v - p},
+$$
+
+with stride $s$ and (symmetric) zero-padding $p$. This is a cross-correlation in the signal-processing sense — PyTorch (and most frameworks) call it "convolution" by convention, without flipping the kernel; the learned weights absorb the sign if a true convolution is ever needed.
+
+**Output spatial size.** With input spatial extent $H$, kernel $k$, stride $s$, padding $p$:
+
+$$
+H_\text{out} = \left\lfloor \frac{H + 2p - k}{s} \right\rfloor + 1.
+$$
+
+The same formula on the width. Memorise this one — it gets you through every architecture diagram.
+
+**Parameter count.** A `Conv2d(C_in, C_out, kernel_size=k)` has
+
+$$
+k^2 \cdot C_\text{in} \cdot C_\text{out} + C_\text{out}
+$$
+
+learnable scalars (weight tensor plus bias). Crucially, **this count does not depend on $H$ or $W$**. A 3×3 Conv2d(64, 64) is 36,928 parameters whether the feature map is 224×224 or 7×7. That size-independence is the inductive bias at work: the layer encodes "apply the same local filter everywhere," and the parameter count reflects exactly that assumption.
+
+For contrast, a fully-connected layer mapping $224 \times 224 \times 3$ pixels to a single 1024-unit hidden layer carries $224 \cdot 224 \cdot 3 \cdot 1024 = 154{,}140{,}672$ parameters — a four-order-of-magnitude penalty for ignoring the grid structure.
+
+**Equivariance, not invariance.** The precise claim is: if $T_\delta$ denotes a spatial shift by $\delta$ pixels, then
+
+$$
+\text{Conv}(T_\delta x) = T_\delta (\text{Conv}(x))
+$$
+
+up to boundary effects. Convolutions commute with translations. They are not invariant — the output moves when the input moves — but downstream pooling and global averaging turn equivariance into approximate invariance. This distinction matters when you reach group-equivariant networks (Cohen & Welling, 2016, *ICML* arXiv:1602.07576) where the same argument gets lifted to rotations and reflections.
+
+## Receptive field
+
+The **receptive field** of a unit at some layer is the set of input pixels it can possibly depend on. For a single layer with kernel $k$, stride 1, no dilation, the receptive field is $k \times k$. Stacking $L$ such $3 \times 3$ layers gives a receptive field of
+
+$$
+r_L = 1 + L \cdot (k - 1) = 1 + 2L
+$$
+
+so ten stacked $3 \times 3$ convolutions see a $21 \times 21$ window. Strided layers and pooling grow the receptive field much faster; dilated convolutions grow it exponentially by skipping positions inside the kernel (Yu & Koltun, 2016, *ICLR* arXiv:1511.07122). The general recursive formula, with layer $\ell$ having kernel $k_\ell$, stride $s_\ell$, and jump $j_\ell = \prod_{i < \ell} s_i$, is
+
+$$
+r_\ell = r_{\ell - 1} + (k_\ell - 1) \cdot j_{\ell - 1}.
+$$
+
+The *effective* receptive field — how much of that theoretical window actually influences the output, measured by gradient magnitude — is Gaussian-shaped and much smaller than the nominal one (Luo et al., 2016, *NeurIPS* arXiv:1701.04128). This is one of several places where the intuitive story about CNNs is cleaner than the measured behaviour.
+
+## Pooling and normalisation
+
+**Pooling** downsamples a spatial dimension by aggregating within a window. Max pooling keeps the strongest activation; average pooling takes the mean. Modern architectures often skip explicit pooling in favour of strided convolutions (same downsampling, learnable), but global average pooling at the head of the network — collapsing the final $H \times W$ map to a single $C$-vector by averaging — is near-universal.
+
+**Batch normalisation** (Ioffe & Szegedy, 2015, *ICML* arXiv:1502.03167) normalises each channel over the batch and spatial dimensions, then applies a learnable affine:
+
+$$
+\hat{x}_{b, c, i, j} = \frac{x_{b, c, i, j} - \mu_c}{\sqrt{\sigma_c^2 + \varepsilon}}, \qquad y_{b, c, i, j} = \gamma_c \hat{x}_{b, c, i, j} + \beta_c.
+$$
+
+At inference the running statistics $(\mu_c, \sigma_c^2)$ replace the batch statistics. The original paper framed it as reducing *internal covariate shift*; a later analysis argued the real effect is smoothing the optimisation landscape (Santurkar et al., 2018, *NeurIPS* arXiv:1805.11604). Whichever story you prefer, batch norm empirically lets you use higher learning rates and trains deeper networks faster. For small batches it degrades; group norm or layer norm is the fallback — see [Lecture 5](05-training-practice.qmd).
+
+## A guided tour of the architecture lineage
+
+The point of the tour is not nostalgia — each step added one idea that stuck.
+
+**LeNet-5** (LeCun et al., 1998, *Proc. IEEE* 86:2278–2324). Two conv layers, two subsample layers, three fully connected layers, tanh activations. Trained on 32×32 MNIST digits. The template for every convnet that followed: alternating conv + downsample, then a dense head. For a long time this was the only published application of a deep learning system in production — the US Postal Service's cheque reader.
+
+**AlexNet** (Krizhevsky, Sutskever & Hinton, 2012, *NeurIPS*). The shock paper. Eight weight layers, 60M parameters, ReLU instead of tanh, dropout on the dense layers, trained on two GPUs for a week. Cut ImageNet top-5 error from 26% to 15%. What the paper actually contributed: proof that at ImageNet scale + GPU compute, convnets were not merely competitive but dominant. The ReLU + GPU + dropout combination is the one every practitioner inherited.
+
+**VGG** (Simonyan & Zisserman, 2015, *ICLR* arXiv:1409.1556). The minimalist response. Stack only $3 \times 3$ convolutions, double the channel count whenever you halve spatial resolution, keep going. VGG-16 has 138M parameters and is painful to train from scratch, but it established the $3 \times 3$ default and the "channels double at each stage" scaling rule.
+
+**Inception / GoogLeNet** (Szegedy et al., 2015, *CVPR* arXiv:1409.4842). Each "Inception module" runs $1 \times 1$, $3 \times 3$, $5 \times 5$ convs and a pooling branch in parallel and concatenates the outputs. $1 \times 1$ convolutions as cheap channel mixers and as bottleneck projections are the ideas that stuck; the modular branching was later overtaken by cleaner residual designs.
+
+**ResNet** (He, Zhang, Ren & Sun, 2016, *CVPR* arXiv:1512.03385). The paper that genuinely unlocked depth. A residual block computes
+
+$$
+y = F(x; \theta) + x,
+$$
+
+with $F$ typically two or three convs with batch norm and ReLU. The addition is pointwise; when channel counts change, a $1 \times 1$ projection on the skip side matches shapes. Why it helps: with the identity shortcut, the gradient of the block with respect to its input is
+
+$$
+\frac{\partial y}{\partial x} = \frac{\partial F}{\partial x} + I,
+$$
+
+so even if $\partial F / \partial x$ has nearly-zero singular values (vanishing gradients in a very deep stack), the identity term keeps the gradient of order one. ResNet-50 and ResNet-152 trained to 152 layers and beat every prior architecture on ImageNet. The residual block is still the most-used building block in 2026.
+
+**Inception-v4 / ResNeXt / DenseNet / SENet**. The 2016–2018 refinement era. Group convolutions, dense skip connections, channel-wise attention. Each squeezed another ~1% ImageNet top-1. None changed the recipe.
+
+**EfficientNet** (Tan & Le, 2019, *ICML* arXiv:1905.11946). *Compound scaling*: jointly scale depth, width, and input resolution with fixed ratios tuned by neural architecture search. The compound rule — scale depth by $\alpha^\phi$, width by $\beta^\phi$, resolution by $\gamma^\phi$ with $\alpha \beta^2 \gamma^2 \approx 2$ — gives a Pareto-optimal family on the parameter-vs-accuracy front. In practice the EfficientNet backbones (B0–B7) are still common off-the-shelf baselines.
+
+**ConvNeXt** (Liu et al., 2022, *CVPR* arXiv:2201.03545). The "CNNs weren't beaten, they were under-tuned" paper. Takes a ResNet, imports modernisations from Vision Transformers one at a time — depth-wise convolutions, larger kernels, inverted bottleneck, layer norm, GELU, fewer activations, fewer norms — and ends up matching Swin Transformer accuracy with pure convolutions. Worth reading even if you don't use it: it reads as a controlled ablation of every ViT-era design choice.
+
+## A small CNN, end-to-end
+
+The following compiles under PyTorch 2.x. It defines a small CIFAR-style classifier and runs one training step on a synthetic batch so you can verify the shapes before plugging in a real `DataLoader`.
 
 ```python
-nn.Conv2d(in_channels=3, out_channels=64, kernel_size=3, padding=1)
-```
+# Treating this as: teaching script. Rigor calibrated accordingly.
 
-## Why convolutions, not MLPs, for images
+from __future__ import annotations
 
-Three inductive biases that matter for vision:
-
-1. **Locality**: nearby pixels are related. Convolutions only look at local neighbourhoods.
-2. **Translation equivariance**: an object looks the same whether in the top-left or bottom-right. Convolutions respond the same way to a shifted input.
-3. **Parameter sharing**: the same filter applies everywhere. A 3×3 Conv2d with 64 input channels and 64 output channels has 64 × 64 × 3 × 3 = 36,864 parameters — not millions.
-
-MLPs have none of these biases. For a 224×224 RGB image, a fully-connected input layer has 150,528 parameters per hidden unit. Convolutional architectures use thousands of times less.
-
-## The CNN recipe (classic)
-
-```python
+import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
-class SimpleCNN(nn.Module):
-    def __init__(self, num_classes=10):
+
+class ConvBlock(nn.Module):
+    """3x3 conv -> BatchNorm -> ReLU, keeping spatial size."""
+
+    def __init__(self, c_in: int, c_out: int) -> None:
         super().__init__()
-        self.features = nn.Sequential(
-            nn.Conv2d(3, 32, 3, padding=1), nn.ReLU(),
-            nn.Conv2d(32, 32, 3, padding=1), nn.ReLU(),
-            nn.MaxPool2d(2),                            # halve spatial resolution
-            nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(),
-            nn.Conv2d(64, 64, 3, padding=1), nn.ReLU(),
-            nn.MaxPool2d(2),
-        )
-        self.classifier = nn.Sequential(
-            nn.Flatten(),
-            nn.Linear(64 * 8 * 8, 128), nn.ReLU(),
-            nn.Dropout(0.5),
-            nn.Linear(128, num_classes),
-        )
+        self.conv = nn.Conv2d(c_in, c_out, kernel_size=3, padding=1, bias=False)
+        self.bn = nn.BatchNorm2d(c_out)
 
-    def forward(self, x):
-        return self.classifier(self.features(x))
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return F.relu(self.bn(self.conv(x)), inplace=True)
+
+
+class SmallCNN(nn.Module):
+    """A LeNet-descended classifier for 3x32x32 inputs. ~250k params."""
+
+    def __init__(self, num_classes: int = 10) -> None:
+        super().__init__()
+        self.stem = ConvBlock(3, 32)
+        self.stage1 = nn.Sequential(ConvBlock(32, 32), nn.MaxPool2d(2))   # 32 -> 16
+        self.stage2 = nn.Sequential(ConvBlock(32, 64), ConvBlock(64, 64),
+                                    nn.MaxPool2d(2))                       # 16 -> 8
+        self.stage3 = nn.Sequential(ConvBlock(64, 128), ConvBlock(128, 128),
+                                    nn.AdaptiveAvgPool2d(1))               # 8 -> 1
+        self.head = nn.Linear(128, num_classes)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = self.stem(x)
+        x = self.stage1(x)
+        x = self.stage2(x)
+        x = self.stage3(x)
+        return self.head(x.flatten(1))
+
+
+def one_training_step() -> float:
+    torch.manual_seed(0)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = SmallCNN(num_classes=10).to(device)
+    optim = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=1e-4)
+
+    # One synthetic CIFAR-shaped batch
+    x = torch.randn(64, 3, 32, 32, device=device)
+    y = torch.randint(0, 10, (64,), device=device)
+
+    model.train()
+    optim.zero_grad(set_to_none=True)
+    logits = model(x)
+    loss = F.cross_entropy(logits, y)
+    loss.backward()
+    optim.step()
+    return loss.item()
+
+
+if __name__ == "__main__":
+    print(f"loss after one step: {one_training_step():.4f}")
 ```
 
-The pattern: alternating convolutions (feature extraction) with pooling (spatial downsampling), then an MLP head for the task.
+A few things to notice in the code that match the architectural lineage above:
 
-## What modern CNNs added
+- `bias=False` on the conv followed by `BatchNorm2d` — the batch norm's $\beta$ absorbs the bias, so an explicit bias on the conv is redundant parameters. Standard idiom.
+- `AdaptiveAvgPool2d(1)` collapses spatial dimensions to 1×1 regardless of input size. The classifier head is then a single `Linear(128, 10)` on the pooled vector. This is why the model accepts any input size $\ge$ some minimum — the global pool washes out the spatial dimension.
+- Doubling channels at each spatial downsample (32 → 64 → 128) is the VGG scaling rule, which still holds.
 
-- **ResNet (2015)**: skip connections — $y = F(x) + x$. Lets you train 100+ layers without vanishing gradients. Still the right choice for most "just need a CNN" tasks.
-- **DenseNet, EfficientNet, ConvNeXt**: refinements. Diminishing returns.
-- **Vision Transformers (ViT, 2020)**: dropped convolutions entirely, replaced with patches + attention. Competitive on large-scale pretraining, less sample-efficient than CNNs on small datasets.
+For the real training loop, swap the synthetic batch for `torchvision.datasets.CIFAR10` with standard augmentation (random crop with 4-pixel padding, random horizontal flip, per-channel normalisation) and iterate for ~100 epochs with cosine learning-rate decay. Those practical details are the subject of [Lecture 5](05-training-practice.qmd).
 
-## When to prefer CNN vs transformer for vision
+## When convolutions are still the right answer in 2026
 
-- **Small dataset, from scratch**: CNN.
-- **Large dataset or pretrained model available**: ViT or ConvNeXt — use whatever's pretrained on ImageNet-scale.
-- **High-resolution medical/satellite imagery**: CNN (handles arbitrary sizes natively).
+Vision Transformers (Dosovitskiy et al., 2021, *ICLR* arXiv:2010.11929) now dominate the large-pretrain-then-finetune regime; MLP-Mixer (Tolstikhin et al., 2021, *NeurIPS* arXiv:2105.01601) showed that even attention is not strictly necessary at scale. But CNNs have not been retired. The honest scope:
+
+- **Small datasets trained from scratch** (tens of thousands of images, no large pretrained backbone available): a ResNet-50 or EfficientNet-B0 still beats a from-scratch ViT, often by 5–10 top-1 points. The convolutional inductive bias is worth real data.
+- **High-resolution inputs with limited memory**: CNNs scale linearly with pixels; ViT scales quadratically with the number of patches. For 2048×2048 satellite tiles, CNN is the pragmatic answer unless you have hierarchical attention (Swin, Liu et al., 2021, *ICCV* arXiv:2103.14030).
+- **Latency-constrained edge deployment**: MobileNet-v3 and EfficientNet-Lite compile to specialised NPU kernels; small ViTs are a more recent and less mature deployment target.
+- **Everything else, with a pretrained model available**: ConvNeXt-v2, Swin-v2, or a ViT fine-tune are all strong defaults. The gap between them is smaller than the gap to any from-scratch choice.
+
+## Honest caveats
+
+Three things the pedagogical story smooths over:
+
+1. **Equivariance is nominal, not literal.** Strided convolutions and pooling break exact translation equivariance; so does any padding scheme other than circular. The "convnets are equivariant" claim is accurate for the single-layer, infinite-input ideal and approximate for every real network. Zhang (2019, *ICML* arXiv:1904.11486) is the canonical measurement of how much is lost.
+2. **Batch norm interacts badly with distribution shift.** The running statistics tracked at training time can be wrong at inference when the input distribution shifts. For medical or satellite imagery where the inference distribution differs from training (new scanners, new sensors), test-time adaptation of batch norm statistics is often necessary. Group norm sidesteps this.
+3. **"CNNs are sample-efficient" is a claim about standard ImageNet-scale, not a theorem.** With enough pretraining data, ViTs close the gap entirely. The sample-efficiency argument is really about where the data vs compute budget sits — not a universal ranking.
+
+## References
+
+- **LeCun, Y., Bottou, L., Bengio, Y. & Haffner, P.** (1998). "Gradient-based learning applied to document recognition." *Proceedings of the IEEE*, 86(11):2278–2324. [canonical]
+- **Krizhevsky, A., Sutskever, I. & Hinton, G. E.** (2012). "ImageNet classification with deep convolutional neural networks." *NeurIPS*. [canonical]
+- **Simonyan, K. & Zisserman, A.** (2015). "Very deep convolutional networks for large-scale image recognition." *ICLR*. arXiv:1409.1556. [canonical]
+- **Szegedy, C. et al.** (2015). "Going deeper with convolutions." *CVPR*. arXiv:1409.4842. [canonical]
+- **He, K., Zhang, X., Ren, S. & Sun, J.** (2016). "Deep residual learning for image recognition." *CVPR*. arXiv:1512.03385. [canonical]
+- **Ioffe, S. & Szegedy, C.** (2015). "Batch normalization: Accelerating deep network training by reducing internal covariate shift." *ICML*. arXiv:1502.03167. [canonical]
+- **Tan, M. & Le, Q. V.** (2019). "EfficientNet: Rethinking model scaling for convolutional neural networks." *ICML*. arXiv:1905.11946. [canonical]
+- **Liu, Z. et al.** (2022). "A ConvNet for the 2020s" (ConvNeXt). *CVPR*. arXiv:2201.03545. [canonical]
+- **Dosovitskiy, A. et al.** (2021). "An image is worth 16x16 words: Transformers for image recognition at scale." *ICLR*. arXiv:2010.11929. [canonical]
+- **PyTorch documentation.** `torch.nn.Conv2d`, `torch.nn.BatchNorm2d`. <https://pytorch.org/docs/stable/nn.html>.
 
 ## Next
 
-→ [Lecture 4 · Transformers](04-transformers.qmd)
+→ [Lecture 4 · Transformers](04-transformers.qmd) — attention, positional encodings, and the architecture that currently dominates language and is competitive in vision.

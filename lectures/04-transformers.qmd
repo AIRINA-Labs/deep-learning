@@ -1,75 +1,289 @@
 ---
 title: "4 · Transformers"
-subtitle: "Attention, and why it ate the field"
+subtitle: "Attention, positional encoding, and why it ate the field"
+description: "Scaled dot-product attention derived from first principles, multi-head attention, positional encoding variants (sinusoidal, learned, RoPE, ALiBi), the encoder-only / decoder-only / encoder-decoder trio, and a runnable PyTorch encoder block."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — figures and full attention derivation to follow.
-:::
+## What you'll get from this lecture
 
-## Attention in one line
+By the end of this page you'll be able to:
 
-Given a sequence of vectors $x_1, \ldots, x_n$ (each $\in \mathbb{R}^d$), **self-attention** computes new vectors $y_1, \ldots, y_n$ where each $y_i$ is a weighted sum of all $x_j$, with weights learned to depend on the pair $(x_i, x_j)$.
+- Derive scaled dot-product attention, explain the $1/\sqrt{d_k}$ scaling from the variance of a random dot product, and state the $O(n^2 d)$ complexity.
+- Build a multi-head attention block and a transformer encoder layer from the PyTorch `nn.MultiheadAttention` primitive.
+- Compare the four main positional encoding schemes — sinusoidal, learned absolute, rotary (RoPE), ALiBi — and say when each is used.
+- Distinguish encoder-only (BERT-family), decoder-only (GPT-family), and encoder-decoder (T5/BART-family) architectures by their mask structure and training objective.
 
-Formally, project $X \in \mathbb{R}^{n \times d}$ into queries, keys, values:
+## Scaled dot-product attention
+
+A sequence of $n$ token embeddings is a matrix $X \in \mathbb{R}^{n \times d}$. Three learnable linear maps produce *queries*, *keys*, and *values*:
+
 $$
-Q = X W_Q, \quad K = X W_K, \quad V = X W_V,
-$$
-then compute
-$$
-\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right) V.
+Q = X W_Q, \qquad K = X W_K, \qquad V = X W_V,
 $$
 
-Three things to notice:
+with $W_Q, W_K \in \mathbb{R}^{d \times d_k}$ and $W_V \in \mathbb{R}^{d \times d_v}$. Scaled dot-product attention outputs
 
-1. **No sequential dependency.** Every position attends to every other position in parallel. No recurrence; GPUs love this.
-2. **Permutation-invariant (almost).** Without **positional encodings**, attention doesn't know which token came first. That's why transformers need them.
-3. **Quadratic in sequence length.** Computing $QK^T$ is $O(n^2 d)$. This is why long-context transformers are an active research area.
+$$
+\text{Attn}(Q, K, V) = \text{softmax}\!\left( \frac{Q K^\top}{\sqrt{d_k}} \right) V \in \mathbb{R}^{n \times d_v},
+$$
+
+where the softmax is applied row-wise. Concretely, row $i$ of the output is a convex combination of the rows of $V$:
+
+$$
+\text{Attn}_i = \sum_{j=1}^{n} \alpha_{ij} V_j, \qquad \alpha_{ij} = \frac{\exp\!\big( Q_i \cdot K_j / \sqrt{d_k} \big)}{\sum_{j'=1}^{n} \exp\!\big( Q_i \cdot K_{j'} / \sqrt{d_k} \big)}.
+$$
+
+Token $i$ "queries" every other token, matches against each token's "key" to produce an attention weight, and returns a weighted average of the "values."
+
+**Why $\sqrt{d_k}$?** Assume $Q_i$ and $K_j$ are approximately independent with zero-mean, unit-variance components. Then
+
+$$
+\mathbb{E}[Q_i \cdot K_j] = 0, \qquad \text{Var}(Q_i \cdot K_j) = d_k,
+$$
+
+so $Q_i \cdot K_j$ has standard deviation $\sqrt{d_k}$. Without rescaling, the softmax logits grow with $\sqrt{d_k}$ and the softmax saturates — one $\alpha_{ij}$ converges to 1, the rest to 0, and gradients vanish. Dividing by $\sqrt{d_k}$ keeps the logit variance at order one regardless of head width. This is the Vaswani et al. (2017) explanation; it is also exactly correct in the Gaussian ansatz.
+
+**Softmax gradient — for context.** Let $\ell_i = Q_i K^\top / \sqrt{d_k} \in \mathbb{R}^n$ be the logits and $\alpha_i = \text{softmax}(\ell_i)$. Then
+
+$$
+\frac{\partial \alpha_{ij}}{\partial \ell_{ik}} = \alpha_{ij} (\delta_{jk} - \alpha_{ik}),
+$$
+
+so the Jacobian of softmax is $\text{diag}(\alpha_i) - \alpha_i \alpha_i^\top$. When the distribution is peaked, this Jacobian is nearly rank-one and gradients collapse; the $\sqrt{d_k}$ rescaling keeps $\alpha_i$ away from one-hot and preserves the signal.
+
+**Complexity.** $Q K^\top$ is an $n \times n$ matrix — $O(n^2 d_k)$ time and $O(n^2)$ memory in the attention weights. Multiplying by $V$ adds another $O(n^2 d_v)$. For long sequences this quadratic cost is the bottleneck that spawned the "efficient transformer" literature (Linformer, Performer, Longformer, FlashAttention). FlashAttention (Dao et al., 2022, *NeurIPS* arXiv:2205.14135) does not change the asymptotic complexity but reorders the computation to avoid materialising the $n \times n$ attention matrix in high-bandwidth memory, and is now the standard kernel in every serious transformer implementation.
+
+## Multi-head attention
+
+One head attends with one set of $(W_Q, W_K, W_V)$; multi-head attention runs $h$ attention operations in parallel with different projections and concatenates:
+
+$$
+\text{MHA}(X) = \big[ \text{head}_1, \ldots, \text{head}_h \big] W_O, \qquad \text{head}_i = \text{Attn}(X W_Q^{(i)}, X W_K^{(i)}, X W_V^{(i)}).
+$$
+
+Typically $d_k = d_v = d / h$, so the per-head width shrinks as the head count grows; the total parameter count of the attention sub-layer is $4 d^2$ regardless of $h$ (four matrices of shape $d \times d$). Different heads empirically learn different relations — syntactic dependencies, coreference, positional offsets — though "each head is a named relation" is an oversimplification; later work (Michel et al., 2019, *NeurIPS* arXiv:1905.10650) showed most heads can be pruned with small loss, which is itself evidence that head specialisation is softer than early interpretability work suggested.
+
+## Masking: causal vs bidirectional
+
+The attention computation above is bidirectional — every token sees every other. For autoregressive language modelling, each token must see only the past. A **causal mask** sets
+
+$$
+M_{ij} = \begin{cases} 0 & j \le i \\ -\infty & j > i \end{cases}
+$$
+
+and adds $M$ to the logits before softmax. Entries with $-\infty$ become zero after softmax, so position $i$ attends only to positions $\le i$. Encoder-only architectures (BERT) use no causal mask; decoder-only architectures (GPT) use it everywhere; encoder-decoder architectures (T5) use no mask in the encoder and a causal mask in the decoder self-attention, plus an un-masked cross-attention from decoder to encoder.
 
 ## The transformer block
 
+The Vaswani et al. (2017, *NeurIPS* arXiv:1706.03762) transformer block stacks multi-head attention, a position-wise feed-forward network, two residual connections, and two layer norms. The modern (post-GPT-2, Radford et al., 2019) convention places the layer norm *before* each sub-layer — "pre-norm" — which trains deeper stacks more stably (Xiong et al., 2020, *ICML* arXiv:2002.04745):
+
+$$
+z = x + \text{MHA}(\text{LN}(x)), \qquad y = z + \text{FFN}(\text{LN}(z)),
+$$
+
+with
+
+$$
+\text{FFN}(u) = \phi(u W_1 + b_1) W_2 + b_2, \qquad W_1 \in \mathbb{R}^{d \times d_\text{ff}}, \ W_2 \in \mathbb{R}^{d_\text{ff} \times d},
+$$
+
+and $\phi$ a pointwise nonlinearity (ReLU in the original paper, GELU in BERT, SwiGLU in LLaMA-era models). The standard choice is $d_\text{ff} = 4 d$, so the FFN contains the bulk of the parameters.
+
+## Positional encoding
+
+Attention is permutation-equivariant: shuffle the rows of $X$ and the output rows shuffle the same way. To encode token order, add or multiply in positional information. Four variants that matter.
+
+**Sinusoidal (Vaswani et al., 2017).** Add a deterministic matrix $P \in \mathbb{R}^{n \times d}$ to $X$ with
+
+$$
+P_{\text{pos}, 2i} = \sin\!\left( \frac{\text{pos}}{10000^{2i / d}} \right), \qquad P_{\text{pos}, 2i+1} = \cos\!\left( \frac{\text{pos}}{10000^{2i / d}} \right).
+$$
+
+Different dimensions oscillate at geometrically spaced frequencies, so relative-position arithmetic appears naturally: $P_\text{pos+k}$ is a linear function of $P_\text{pos}$ (a rotation in each 2D frequency plane). Extrapolates — in principle — to sequence lengths longer than training saw, though in practice it does not extrapolate well past the training range.
+
+**Learned absolute.** Replace $P$ with a learned embedding table indexed by position. Used in BERT and GPT-2. Fine within training range; does not extrapolate at all (there is no embedding for position $n+1$).
+
+**Rotary position embedding (RoPE)** (Su et al., 2021, arXiv:2104.09864). Rather than add positions, rotate $Q$ and $K$ by a position-dependent angle in each 2D subspace before computing $Q K^\top$. The resulting inner product depends only on the *relative* offset $i - j$:
+
+$$
+\langle R_i Q_i, \, R_j K_j \rangle = \langle Q_i, R_{j-i} K_j \rangle.
+$$
+
+RoPE is the de facto standard in modern open-weight LLMs (LLaMA, Mistral, Qwen) and admits reasonable length extrapolation via scaling tricks (NTK-aware RoPE, YaRN; Peng et al., 2023, arXiv:2309.00071).
+
+**ALiBi** (Press et al., 2022, *ICLR* arXiv:2108.12409). Skip positional embeddings entirely. Add a linear bias to the attention logits: position $i$ attending to position $j$ receives a logit penalty $-m \cdot |i - j|$ with a head-specific slope $m$. Simpler than RoPE, extrapolates further than sinusoidal, and avoids modifying $Q$ and $K$. Used in BLOOM; less common in the current frontier.
+
+A practical summary: RoPE for modern decoder-only LLMs, ALiBi if you want extrapolation on a budget, sinusoidal for classical encoder-decoder models, and learned absolute if your sequence length is fixed.
+
+## The three architecture families
+
+The original Vaswani et al. paper proposed an encoder-decoder, but the field forked.
+
+**Encoder-only (BERT; Devlin et al., 2019, *NAACL* arXiv:1810.04805).** Bidirectional self-attention, trained with masked language modelling: replace 15% of tokens with `[MASK]` and predict them from both-sides context. Produces contextual embeddings; the backbone of choice for classification, retrieval, and entity extraction. Fine-tune by adding a task head.
+
+**Decoder-only (GPT; Radford et al., 2018; 2019, "Language models are unsupervised multitask learners").** Causal self-attention everywhere, trained with next-token prediction. The dominant paradigm for generative LLMs in 2026 — GPT-4, Claude, Gemini, LLaMA, Qwen all share this template. The causal mask is the entire structural difference from BERT; the training objective does the rest.
+
+**Encoder-decoder (T5; Raffel et al., 2020, *JMLR* arXiv:1910.10683 — and BART; Lewis et al., 2020, *ACL* arXiv:1910.13461).** Bidirectional encoder processes the input; causal decoder generates the output; cross-attention from decoder to encoder lets the decoder pull from the input at every step. Natural for seq2seq tasks (translation, summarisation), somewhat out of fashion for general-purpose language modelling because decoder-only models can handle both input and output with a single stack.
+
+**Vision Transformer (ViT; Dosovitskiy et al., 2021, *ICLR* arXiv:2010.11929).** Split an image into non-overlapping patches (typically 16×16), linearly project each to a $d$-vector, prepend a learned `[CLS]` token, add positional embeddings, run a standard encoder stack, classify from the `[CLS]` token. The paper's striking observation: with enough pretraining data (JFT-300M), a pure transformer matches a ResNet of comparable compute, despite having no built-in locality or translation equivariance. The lesson was not "convolutions are dead" but "inductive biases can be traded for data at scale."
+
+## A transformer encoder block in PyTorch
+
+The following is a from-scratch pre-norm encoder block using `nn.MultiheadAttention`. It runs on PyTorch 2.x.
+
 ```python
-class TransformerBlock(nn.Module):
-    def __init__(self, d, n_heads, ff_dim, dropout=0.1):
+# Treating this as: teaching script. Rigor calibrated accordingly.
+
+from __future__ import annotations
+
+import math
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+
+class EncoderBlock(nn.Module):
+    """Pre-norm transformer encoder block: MHA + FFN with residual connections."""
+
+    def __init__(
+        self,
+        d_model: int,
+        n_heads: int,
+        d_ff: int | None = None,
+        dropout: float = 0.1,
+    ) -> None:
         super().__init__()
-        self.attn = nn.MultiheadAttention(d, n_heads, dropout=dropout, batch_first=True)
-        self.ff = nn.Sequential(
-            nn.Linear(d, ff_dim), nn.GELU(), nn.Linear(ff_dim, d),
+        d_ff = d_ff if d_ff is not None else 4 * d_model
+        self.norm1 = nn.LayerNorm(d_model)
+        self.attn = nn.MultiheadAttention(
+            embed_dim=d_model,
+            num_heads=n_heads,
+            dropout=dropout,
+            batch_first=True,
         )
-        self.norm1 = nn.LayerNorm(d)
-        self.norm2 = nn.LayerNorm(d)
+        self.norm2 = nn.LayerNorm(d_model)
+        self.ffn = nn.Sequential(
+            nn.Linear(d_model, d_ff),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(d_ff, d_model),
+        )
         self.dropout = nn.Dropout(dropout)
 
-    def forward(self, x, mask=None):
-        a, _ = self.attn(self.norm1(x), self.norm1(x), self.norm1(x), attn_mask=mask)
+    def forward(
+        self,
+        x: torch.Tensor,
+        attn_mask: torch.Tensor | None = None,
+        key_padding_mask: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        # Pre-norm MHA sub-layer
+        h = self.norm1(x)
+        a, _ = self.attn(h, h, h, attn_mask=attn_mask,
+                         key_padding_mask=key_padding_mask,
+                         need_weights=False)
         x = x + self.dropout(a)
-        x = x + self.dropout(self.ff(self.norm2(x)))
+
+        # Pre-norm FFN sub-layer
+        x = x + self.dropout(self.ffn(self.norm2(x)))
         return x
+
+
+def sinusoidal_positions(n: int, d: int) -> torch.Tensor:
+    """Vaswani-2017 sinusoidal positional encoding. Returns [n, d]."""
+    pos = torch.arange(n, dtype=torch.float32).unsqueeze(1)          # [n, 1]
+    i = torch.arange(d // 2, dtype=torch.float32)                    # [d/2]
+    denom = torch.pow(10000.0, 2 * i / d)                            # [d/2]
+    angles = pos / denom                                             # [n, d/2]
+    pe = torch.zeros(n, d)
+    pe[:, 0::2] = torch.sin(angles)
+    pe[:, 1::2] = torch.cos(angles)
+    return pe
+
+
+class TinyEncoder(nn.Module):
+    """Vocab -> embed -> + PE -> N x EncoderBlock -> mean-pool -> logits."""
+
+    def __init__(
+        self,
+        vocab_size: int,
+        d_model: int = 128,
+        n_heads: int = 4,
+        n_layers: int = 4,
+        max_len: int = 512,
+        num_classes: int = 2,
+    ) -> None:
+        super().__init__()
+        self.embed = nn.Embedding(vocab_size, d_model)
+        self.register_buffer("pe", sinusoidal_positions(max_len, d_model))
+        self.blocks = nn.ModuleList(
+            [EncoderBlock(d_model, n_heads) for _ in range(n_layers)]
+        )
+        self.norm = nn.LayerNorm(d_model)
+        self.head = nn.Linear(d_model, num_classes)
+
+    def forward(self, tokens: torch.Tensor) -> torch.Tensor:
+        n = tokens.size(1)
+        x = self.embed(tokens) * math.sqrt(self.embed.embedding_dim)
+        x = x + self.pe[:n]
+        for blk in self.blocks:
+            x = blk(x)
+        x = self.norm(x).mean(dim=1)   # mean-pool over sequence
+        return self.head(x)
+
+
+def one_training_step() -> float:
+    torch.manual_seed(0)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = TinyEncoder(vocab_size=1000).to(device)
+    optim = torch.optim.AdamW(model.parameters(), lr=3e-4)
+
+    tokens = torch.randint(0, 1000, (32, 64), device=device)
+    labels = torch.randint(0, 2, (32,), device=device)
+
+    model.train()
+    optim.zero_grad(set_to_none=True)
+    logits = model(tokens)
+    loss = F.cross_entropy(logits, labels)
+    loss.backward()
+    optim.step()
+    return loss.item()
+
+
+if __name__ == "__main__":
+    print(f"loss after one step: {one_training_step():.4f}")
 ```
 
-Three features matter:
+A few implementation notes:
 
-- **Multi-head attention** — run attention in parallel with $h$ different projections. Different heads learn different relationships.
-- **Pre-norm vs post-norm** — the LayerNorm goes *before* the sub-layer in modern implementations. Trains deeper networks more stably.
-- **Residual connections** — `x = x + sublayer(x)`. Same idea as ResNet.
+- `batch_first=True` on `nn.MultiheadAttention` keeps shapes as `[batch, seq, feat]`, matching the rest of modern PyTorch idiom.
+- `register_buffer` for the positional encoding ensures it moves with `.to(device)` but is not treated as a trainable parameter.
+- The embedding is scaled by $\sqrt{d_\text{model}}$ before adding the positional encoding — a quirk from the original paper, kept for conformity; absence of this scaling rarely changes outcomes.
+- For a causal (decoder) block, build the mask once per sequence length with `torch.triu(torch.full((n, n), float("-inf")), diagonal=1)` and pass it as `attn_mask`.
 
-## Why transformers ate the field
+## Honest caveats
 
-- **Scales with compute**. Doubling parameters and data has given predictable improvements for ~5 years (scaling laws).
-- **Transfers across tasks**. One pretrained backbone, many downstream tasks.
-- **Unified interface**. Vision, language, audio, protein sequences, time series — all tokenise cleanly.
+Four places where the clean story breaks:
 
-The current state of play (as of 2026): transformers dominate language, are competitive in vision (ViT, DiT), and are strong in time-series forecasting (Chronos, PatchTST). CNNs still win when you need parameter efficiency on small datasets.
+1. **Attention is not interpretability.** Attention weights show which keys got high mixing coefficients, not why. Jain & Wallace (2019, *NAACL* arXiv:1902.10186) showed attention weights can be swapped for very different ones without changing predictions; Serrano & Smith (2019, *ACL* arXiv:1906.03731) extended the point. Treating attention maps as mechanistic explanations is a common and misleading practice.
+2. **$O(n^2)$ is not always the bottleneck.** For short sequences, the FFN sub-layer dominates both parameters and FLOPs. The "efficient attention" literature targets the long-context regime; for most practical sequences, FlashAttention reorders memory access and the quadratic cost is not the limiter.
+3. **"Scales with compute" is an observed empirical trend, not a theorem.** Scaling laws (Kaplan et al., 2020, arXiv:2001.08361; Hoffmann et al., 2022 — Chinchilla — arXiv:2203.15556) hold within tested ranges, with assumptions about data composition and training regime. Extrapolation beyond the range of fitted data is a claim, not a result.
+4. **Positional encoding affects length extrapolation strongly, and the practice is still moving.** RoPE with YaRN or dynamic NTK scaling is current standard; it is neither clean nor done. If your application depends on inputs longer than what the model saw at training time, expect to measure, not trust.
 
-## Three useful variants
+## References
 
-| Variant | Where used |
-|---|---|
-| **Encoder-only** (BERT) | Classification, retrieval, embeddings |
-| **Decoder-only** (GPT) | Generation |
-| **Encoder-decoder** (T5, BART) | Translation, summarisation |
+- **Vaswani, A. et al.** (2017). "Attention is all you need." *NeurIPS*. arXiv:1706.03762. [canonical]
+- **Devlin, J., Chang, M.-W., Lee, K. & Toutanova, K.** (2019). "BERT: Pre-training of deep bidirectional transformers for language understanding." *NAACL*. arXiv:1810.04805. [canonical]
+- **Radford, A., Wu, J., Child, R., Luan, D., Amodei, D. & Sutskever, I.** (2019). "Language models are unsupervised multitask learners" (GPT-2 technical report). OpenAI. [canonical]
+- **Raffel, C. et al.** (2020). "Exploring the limits of transfer learning with a unified text-to-text transformer" (T5). *JMLR*. arXiv:1910.10683. [canonical]
+- **Dosovitskiy, A. et al.** (2021). "An image is worth 16x16 words: Transformers for image recognition at scale" (ViT). *ICLR*. arXiv:2010.11929. [canonical]
+- **Su, J., Lu, Y., Pan, S., Murtadha, A., Wen, B. & Liu, Y.** (2021). "RoFormer: Enhanced transformer with rotary position embedding." arXiv:2104.09864. [canonical]
+- **Press, O., Smith, N. A. & Lewis, M.** (2022). "Train short, test long: Attention with linear biases enables input length extrapolation" (ALiBi). *ICLR*. arXiv:2108.12409. [canonical]
+- **Dao, T., Fu, D. Y., Ermon, S., Rudra, A. & Ré, C.** (2022). "FlashAttention: Fast and memory-efficient exact attention with IO-awareness." *NeurIPS*. arXiv:2205.14135. [canonical]
+- **Xiong, R. et al.** (2020). "On layer normalization in the transformer architecture." *ICML*. arXiv:2002.04745. [canonical]
+- **Hoffmann, J. et al.** (2022). "Training compute-optimal large language models" (Chinchilla). arXiv:2203.15556. [canonical]
+- **PyTorch documentation.** `torch.nn.MultiheadAttention`, `torch.nn.TransformerEncoderLayer`. <https://pytorch.org/docs/stable/nn.html>.
 
 ## Next
 
-→ [Lecture 5 · Training in practice](05-training-practice.qmd)
+→ [Lecture 5 · Training in practice](05-training-practice.qmd) — optimizers, schedules, regularisation, mixed precision, and the pipeline that works.
